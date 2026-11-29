@@ -1,12 +1,10 @@
 {
-  "name": "Отдел №7 — Precinct 7",
+  "name": "Отдел №7",
   "short_name": "Отдел №7",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#090c10",
-  "theme_color": "#101318",
-  "icons": [
-    { "src": "./assets/icon_512.png", "sizes": "512x512", "type": "image/png" }
-  ]
+  "background_color": "#05070b",
+  "theme_color": "#05070b",
+  "icons": [{ "src": "./assets/icon_512.png", "sizes": "512x512", "type": "image/png" }]
 }

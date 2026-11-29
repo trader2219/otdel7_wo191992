@@ -1,68 +1,77 @@
 window.OtdelUI = (() => {
-  const drawer = document.getElementById('rightDrawer');
+  const sub = document.getElementById('subScreen');
   const toastEl = document.getElementById('toast');
-  let active = null, toastT = null;
+  let toastT = null;
 
   function toast(msg) {
     toastEl.textContent = msg; toastEl.classList.add('show');
-    clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2400);
+    clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2500);
   }
 
-  function syncAudioIcon() {
+  function syncAudio() {
     const on = window.OtdelAudio.isActive();
-    const btn = document.getElementById('audioBtn');
-    const waves = document.getElementById('audioWaves');
-    const hint = document.getElementById('tapHint');
-    if (btn) btn.classList.toggle('on', on);
-    if (waves) waves.style.opacity = on ? '1' : '0.25';
-    if (hint && on) hint.classList.add('hidden');
+    document.getElementById('audioBtn').classList.toggle('on', on);
+    document.getElementById('audioWaves').style.opacity = on ? '1' : '0.25';
   }
 
-  function close() {
-    drawer.classList.remove('open');
-    active = null;
-    document.querySelectorAll('.op-btn[data-drawer]').forEach((b) => b.classList.remove('active'));
+  function closeSub() {
+    window.OtdelAudio.click(400);
+    document.body.classList.remove('sub-open');
   }
 
-  function open(kind) {
+  function openSub(kind) {
     window.OtdelAudio.click(520);
-    if (active === kind) { close(); return; }
-    active = kind;
-    document.querySelectorAll('.op-btn[data-drawer]').forEach((b) => b.classList.toggle('active', b.dataset.drawer === kind));
+    document.body.classList.add('sub-open');
 
     if (kind === 'story') {
-      drawer.innerHTML = `
-        <div class="drawer-head"><span class="drawer-title">СЛУЖБА // ГЛАВА I</span><button class="drawer-close" id="dc">✕</button></div>
-        <button class="shift-item chamfer" data-sh="1"><div class="shift-top"><span>Смена 1 · Тихий район</span><span class="shift-tag">СМ-01</span></div><div class="shift-desc">Знакомство с Семёнычем, Максом и Рексом. Приём первых заявлений.</div></button>
-        <button class="shift-item chamfer" data-sh="2"><div class="shift-top"><span>Смена 2 · Ключ №7</span><span class="shift-tag">СМ-02</span></div><div class="shift-desc">Проверка пропусков, «сантехник» и кража из гаражей.</div></button>
-        <button class="shift-item chamfer" data-sh="3"><div class="shift-top"><span>Смена 3 · Ночь Ключника</span><span class="shift-tag">СМ-03</span></div><div class="shift-desc">Ливень, обыск «Шустрого», блэкаут и ночной перехват.</div></button>
-        <div class="shift-item locked"><div class="shift-top"><span>Глава II · Районный отдел</span><span class="shift-tag">ОБНОВА 1.1</span></div><div class="shift-desc">Большой отдел, допросная и доска улик.</div></div>
+      sub.innerHTML = `
+        <div class="sub-head">Служба — Глава I</div>
+        <div class="sub-body">
+          <button class="shift-link" data-sh="1"><span class="shift-name">Смена 1 · Тихий район</span><span class="shift-info">Опорный пункт. Знакомство с командой и первые заявления.</span></button>
+          <button class="shift-link" data-sh="2"><span class="shift-name">Смена 2 · Ключ №7</span><span class="shift-info">Фальшивый пропуск «сантехника» и загадочная находка в гаражах.</span></button>
+          <button class="shift-link" data-sh="3"><span class="shift-name">Смена 3 · Ночь Ключника</span><span class="shift-info">Ливень, обыск задержанного, блэкаут и ночная погоня.</span></button>
+          <div class="shift-link locked"><span class="shift-name">Глава II · Районный отдел</span><span class="shift-info">Скоро в обновлении</span></div>
+        </div>
+        <button class="back-btn" id="backBtn">← Назад</button>
       `;
-      drawer.querySelectorAll('[data-sh]').forEach((b) => b.addEventListener('click', () => {
-        window.OtdelAudio.click(640);
-        close();
+      sub.querySelectorAll('[data-sh]').forEach((b) => b.addEventListener('click', () => {
+        window.OtdelAudio.click(620);
+        closeSub();
         window.OtdelScene.zoomToDoor();
         const fade = document.getElementById('fadeOverlay');
         fade.classList.add('active');
         setTimeout(() => {
           fade.classList.remove('active');
           window.OtdelScene.resetZoom();
-          toast(`Смена ${b.dataset.sh} · Скоро подключим игровую сцену участка!`);
+          toast(`Смена ${b.dataset.sh} — игровую сцену подключим следующим шагом`);
         }, 900);
       }));
     } else if (kind === 'sandbox') {
-      drawer.innerHTML = `
-        <div class="drawer-head"><span class="drawer-title">СВОБОДНАЯ СМЕНА</span><button class="drawer-close" id="dc">✕</button></div>
-        <div class="shift-desc">Бесконечный режим с рандомайзером посетителей, случайными ЧП и переключением ролей.</div>
-        <div class="set-row"><span>Погода</span><div class="toggle-pair">
-          <button class="tog-btn ${window.OtdelScene.cfg.rainLevel===0?'active':''}" data-sr="0">ЯСНО</button>
-          <button class="tog-btn ${window.OtdelScene.cfg.rainLevel>0?'active':''}" data-sr="2">ЛИВЕНЬ</button>
-        </div></div>
+      const rainNames = ['Ясно', 'Морось', 'Ливень'];
+      sub.innerHTML = `
+        <div class="sub-head">Песочница</div>
+        <div class="sub-body">
+          <div class="shift-info" style="margin-bottom:6px;">Свободная смена с рандомайзером посетителей и переключением ролей.</div>
+          <div class="opt-row">
+            <span class="opt-label">Погода</span>
+            <div class="opt-stepper">
+              <button class="step-arrow" id="sbRainPrev">◀</button>
+              <span class="step-val">${rainNames[window.OtdelScene.cfg.rainLevel]}</span>
+              <button class="step-arrow" id="sbRainNext">▶</button>
+            </div>
+          </div>
+          <button class="shift-link" id="startSb" style="margin-top:8px;"><span class="shift-name">Начать свободную смену →</span></button>
+        </div>
+        <button class="back-btn" id="backBtn">← Назад</button>
       `;
-      drawer.querySelectorAll('[data-sr]').forEach((b) => b.addEventListener('click', () => {
-        const l = Number(b.dataset.sr); window.OtdelScene.cfg.rainLevel = l; window.OtdelAudio.setRainLevel(l);
-        active = null; open('sandbox');
-      }));
+      const cycleRain = (dir) => {
+        const l = (window.OtdelScene.cfg.rainLevel + dir + 3) % 3;
+        window.OtdelScene.cfg.rainLevel = l; window.OtdelAudio.setRainLevel(l);
+        openSub('sandbox');
+      };
+      sub.querySelector('#sbRainPrev').addEventListener('click', () => cycleRain(-1));
+      sub.querySelector('#sbRainNext').addEventListener('click', () => cycleRain(1));
+      sub.querySelector('#startSb').addEventListener('click', () => { closeSub(); toast('Свободная смена готова к подключению карты!'); });
     } else if (kind === 'dossier') {
       const list = [
         { img: './assets/portraits/semenych.jpg', name: 'Семёныч', role: 'Участковый', cut: false },
@@ -70,75 +79,106 @@ window.OtdelUI = (() => {
         { img: './assets/portraits/rex.png', name: 'Рекс', role: 'К-9', cut: true },
         { img: './assets/portraits/zinaida.jpg', name: 'Баба Зина', role: 'Свидетель', cut: false },
         { img: './assets/portraits/plumber.jpg', name: '«Сантехник»', role: 'Подозреваемый', cut: false },
-        { img: './assets/portraits/shustry.jpg', name: '«Шустрый»', role: 'Фигурант №7', cut: false }
+        { img: './assets/portraits/shustry.jpg', name: '«Шустрый»', role: 'Фигурант', cut: false }
       ];
-      drawer.innerHTML = `
-        <div class="drawer-head"><span class="drawer-title">ДОСЬЕ // ОТДЕЛ №7</span><button class="drawer-close" id="dc">✕</button></div>
-        <div class="dossier-grid">${list.map((p) => `
-          <div class="dos-card chamfer">
-            <img class="${p.cut?'cutout':''}" src="${p.img}" alt="${p.name}" />
-            <div class="dos-body"><div class="dos-name">${p.name}</div><div class="dos-role">${p.role}</div></div>
-          </div>`).join('')}
+      sub.innerHTML = `
+        <div class="sub-head">Досье отдела</div>
+        <div class="sub-body">
+          <div class="dossier-list">${list.map((p) => `
+            <div class="dos-cell">
+              <img class="${p.cut?'cutout':''}" src="${p.img}" alt="${p.name}" />
+              <div class="dos-title">${p.name}</div>
+              <div class="dos-sub">${p.role}</div>
+            </div>`).join('')}
+          </div>
         </div>
+        <button class="back-btn" id="backBtn">← Назад</button>
       `;
     } else if (kind === 'settings') {
       const c = window.OtdelScene.cfg;
-      const vol = window.OtdelAudio.getVolume();
-      const bars = Array.from({ length: 8 }, (_, i) => `<div class="meter-bar ${i < vol ? 'on' : ''}" data-v="${i + 1}"></div>`).join('');
-      drawer.innerHTML = `
-        <div class="drawer-head"><span class="drawer-title">НАСТРОЙКИ // ПУЛЬТ</span><button class="drawer-close" id="dc">✕</button></div>
-        <div class="set-row"><span>Громкость</span><div class="radio-meter">${bars}</div></div>
-        <div class="set-row"><span>Дождь</span><div class="toggle-pair">
-          <button class="tog-btn ${c.rainLevel===0?'active':''}" data-r="0">НЕТ</button>
-          <button class="tog-btn ${c.rainLevel===1?'active':''}" data-r="1">МОРОСЬ</button>
-          <button class="tog-btn ${c.rainLevel===2?'active':''}" data-r="2">ЛИВЕНЬ</button>
-        </div></div>
-        <div class="set-row"><span>Мигалки УАЗа</span><div class="toggle-pair">
-          <button class="tog-btn ${c.sirens?'active':''}" data-s="1">ВКЛ</button>
-          <button class="tog-btn ${!c.sirens?'active':''}" data-s="0">ВЫКЛ</button>
-        </div></div>
-        <div class="set-row"><span>Фары в тумане</span><div class="toggle-pair">
-          <button class="tog-btn ${c.headlights?'active':''}" data-h="1">ВКЛ</button>
-          <button class="tog-btn ${!c.headlights?'active':''}" data-h="0">ВЫКЛ</button>
-        </div></div>
-        <div class="set-row"><span>Молнии</span><div class="toggle-pair">
-          <button class="tog-btn ${c.lightning?'active':''}" data-l="1">ВКЛ</button>
-          <button class="tog-btn ${!c.lightning?'active':''}" data-l="0">ВЫКЛ</button>
-        </div></div>
+      const volPct = Math.round((window.OtdelAudio.getVolume() / 8) * 100);
+      const rainNames = ['Нет', 'Морось', 'Ливень'];
+      sub.innerHTML = `
+        <div class="sub-head">Настройки</div>
+        <div class="sub-body">
+          <div class="opt-row">
+            <span class="opt-label">Громкость</span>
+            <div class="opt-stepper">
+              <button class="step-arrow" id="vDown">◀</button>
+              <span class="step-val">${volPct}%</span>
+              <button class="step-arrow" id="vUp">▶</button>
+            </div>
+          </div>
+          <div class="opt-row">
+            <span class="opt-label">Дождь</span>
+            <div class="opt-stepper">
+              <button class="step-arrow" id="rDown">◀</button>
+              <span class="step-val">${rainNames[c.rainLevel]}</span>
+              <button class="step-arrow" id="rUp">▶</button>
+            </div>
+          </div>
+          <div class="opt-row">
+            <span class="opt-label">Маячок УАЗа</span>
+            <div class="opt-stepper">
+              <button class="step-arrow" id="sTog1">◀</button>
+              <span class="step-val">${c.sirens ? 'Вкл' : 'Выкл'}</span>
+              <button class="step-arrow" id="sTog2">▶</button>
+            </div>
+          </div>
+          <div class="opt-row">
+            <span class="opt-label">Фары в тумане</span>
+            <div class="opt-stepper">
+              <button class="step-arrow" id="hTog1">◀</button>
+              <span class="step-val">${c.headlights ? 'Вкл' : 'Выкл'}</span>
+              <button class="step-arrow" id="hTog2">▶</button>
+            </div>
+          </div>
+          <div class="opt-row">
+            <span class="opt-label">Молнии</span>
+            <div class="opt-stepper">
+              <button class="step-arrow" id="lTog1">◀</button>
+              <span class="step-val">${c.lightning ? 'Вкл' : 'Выкл'}</span>
+              <button class="step-arrow" id="lTog2">▶</button>
+            </div>
+          </div>
+        </div>
+        <button class="back-btn" id="backBtn">← Назад</button>
       `;
-      drawer.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => {
-        window.OtdelAudio.setVolume(Number(b.dataset.v)); window.OtdelAudio.click(500 + Number(b.dataset.v) * 25);
-        active = null; open('settings');
-      }));
-      drawer.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => {
-        const l = Number(b.dataset.r); c.rainLevel = l; window.OtdelAudio.setRainLevel(l); active = null; open('settings');
-      }));
-      drawer.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { c.sirens = b.dataset.s === '1'; active = null; open('settings'); }));
-      drawer.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', () => { c.headlights = b.dataset.h === '1'; active = null; open('settings'); }));
-      drawer.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => { c.lightning = b.dataset.l === '1'; active = null; open('settings'); }));
+      sub.querySelector('#vDown').addEventListener('click', () => { window.OtdelAudio.setVolume(window.OtdelAudio.getVolume() - 1); openSub('settings'); });
+      sub.querySelector('#vUp').addEventListener('click', () => { window.OtdelAudio.setVolume(window.OtdelAudio.getVolume() + 1); openSub('settings'); });
+      sub.querySelector('#rDown').addEventListener('click', () => { const l = (c.rainLevel + 2) % 3; c.rainLevel = l; window.OtdelAudio.setRainLevel(l); openSub('settings'); });
+      sub.querySelector('#rUp').addEventListener('click', () => { const l = (c.rainLevel + 1) % 3; c.rainLevel = l; window.OtdelAudio.setRainLevel(l); openSub('settings'); });
+      const togS = () => { c.sirens = !c.sirens; openSub('settings'); };
+      const togH = () => { c.headlights = !c.headlights; openSub('settings'); };
+      const togL = () => { c.lightning = !c.lightning; openSub('settings'); };
+      sub.querySelector('#sTog1').addEventListener('click', togS); sub.querySelector('#sTog2').addEventListener('click', togS);
+      sub.querySelector('#hTog1').addEventListener('click', togH); sub.querySelector('#hTog2').addEventListener('click', togH);
+      sub.querySelector('#lTog1').addEventListener('click', togL); sub.querySelector('#lTog2').addEventListener('click', togL);
     }
 
-    const closeBtn = drawer.querySelector('#dc');
-    if (closeBtn) closeBtn.addEventListener('click', close);
-    drawer.classList.add('open');
+    sub.querySelector('#backBtn').addEventListener('click', closeSub);
   }
 
   return {
     init() {
-      // Smooth auto-start rain ambience on first tap anywhere
       const firstTap = () => {
         window.OtdelAudio.enable();
-        syncAudioIcon();
-        window.removeEventListener('pointerdown', firstTap);
+        syncAudio();
       };
       window.addEventListener('pointerdown', firstTap, { once: true });
 
-      document.querySelectorAll('.op-btn[data-drawer]').forEach((b) => b.addEventListener('click', () => open(b.dataset.drawer)));
+      document.querySelectorAll('.menu-link[data-sub]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('.menu-link').forEach((x) => x.classList.remove('primary-focus'));
+          b.classList.add('primary-focus');
+          openSub(b.dataset.sub);
+        });
+      });
+
       document.getElementById('audioBtn').addEventListener('click', (e) => {
         e.stopPropagation();
         window.OtdelAudio.toggle();
-        syncAudioIcon();
-        if (window.OtdelAudio.isActive()) window.OtdelAudio.click(600);
+        syncAudio();
       });
     }
   };
