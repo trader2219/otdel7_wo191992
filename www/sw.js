@@ -1,4 +1,4 @@
-const CACHE_NAME = 'otdel7-v01';
+const CACHE_NAME = 'otdel7-v02';
 const CORE_ASSETS = [
   './',
   './index.html',
