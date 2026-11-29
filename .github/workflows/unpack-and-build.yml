@@ -53,7 +53,8 @@ jobs:
           npx cap add android
           npx cap sync android
           sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
-          for dir in android/app/src/main/res/mipmap-*; do
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for dir in android/app/src/main/res/mipmap-*dpi; do
             [ -d "$dir" ] && cp www/assets/icon_512.png "$dir/ic_launcher.png" && cp www/assets/icon_512.png "$dir/ic_launcher_round.png" || true
           done
           cd android && chmod +x gradlew && ./gradlew assembleDebug
