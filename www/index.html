@@ -5,15 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Отдел №7 — Precinct 7</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/style.css?v=2" />
 </head>
 <body>
   <canvas id="sceneCanvas"></canvas>
   <div class="vignette"></div>
+  <div id="fadeOverlay" class="fade-overlay"></div>
+
+  <!-- Top-Right Micro Controls (keeps bottom 100% clean) -->
+  <div class="top-right-hud">
+    <span class="ver-tag">v0.2</span>
+    <button id="audioBtn" class="icon-btn chamfer-sm" title="Звук дождя">
+      <svg id="audioSvg" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path id="audioWaves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" style="opacity:0.3"/></svg>
+    </button>
+  </div>
 
   <div class="ui-shell">
     <div class="left-col">
-      <div>
+      <div class="brand-block">
         <div class="kicker-row"><span class="led"></span><span>ГЛАВА I // ОПОРНЫЙ ПУНКТ</span></div>
         <h1 class="game-title">ОТДЕЛ №7</h1>
         <div class="title-meta"><span class="title-bar"></span><span class="title-en">PRECINCT 7</span></div>
@@ -23,7 +32,7 @@
         <button class="op-btn primary chamfer" data-drawer="story">
           <span class="op-left">
             <svg class="op-ico" viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6"/></svg>
-            <span><span class="op-label">Служба</span><span class="op-sub">3 смены · Дело о Ключнике</span></span>
+            <span class="op-label">Служба</span>
           </span>
           <span class="op-idx">01</span>
         </button>
@@ -31,7 +40,7 @@
         <button class="op-btn chamfer" data-drawer="sandbox">
           <span class="op-left">
             <svg class="op-ico" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg>
-            <span><span class="op-label">Свободная смена</span><span class="op-sub">Песочница · Рандомайзер</span></span>
+            <span class="op-label">Песочница</span>
           </span>
           <span class="op-idx">02</span>
         </button>
@@ -39,7 +48,7 @@
         <button class="op-btn chamfer" data-drawer="dossier">
           <span class="op-left">
             <svg class="op-ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-4 12.5-4 14 0"/></svg>
-            <span><span class="op-label">Досье отдела</span><span class="op-sub">Команда и подозреваемые</span></span>
+            <span class="op-label">Досье</span>
           </span>
           <span class="op-idx">03</span>
         </button>
@@ -47,16 +56,13 @@
         <button class="op-btn chamfer" data-drawer="settings">
           <span class="op-left">
             <svg class="op-ico" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>
-            <span><span class="op-label">Настройки</span><span class="op-sub">Погода, свет и звук</span></span>
+            <span class="op-label">Настройки</span>
           </span>
           <span class="op-idx">04</span>
         </button>
       </nav>
 
-      <div class="left-footer">
-        <button id="audioBtn" class="audio-btn chamfer"><span>АТМОСФЕРА: ВЫКЛ</span></button>
-        <span class="ver-tag">v0.1.0</span>
-      </div>
+      <div class="tap-hint" id="tapHint">НАЖМИТЕ ДЛЯ ЗВУКА</div>
     </div>
 
     <aside id="rightDrawer" class="drawer chamfer-lg"></aside>
@@ -64,15 +70,15 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="./js/audio.js"></script>
-  <script src="./js/scene.js"></script>
-  <script src="./js/ui.js"></script>
+  <script src="./js/audio.js?v=2"></script>
+  <script src="./js/scene.js?v=2"></script>
+  <script src="./js/ui.js?v=2"></script>
   <script>
     window.addEventListener('load', () => {
       window.OtdelScene.start(document.getElementById('sceneCanvas'));
       window.OtdelUI.init();
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=2').catch(() => {});
       }
     });
   </script>
