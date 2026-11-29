@@ -48,7 +48,14 @@ window.OtdelScene = (() => {
     x: (i / 6) * 1.2 - 0.1, y: 0.52 + (i % 3) * 0.08,
     r: 0.16 + (i % 3) * 0.05, spd: 0.007 + (i % 3) * 0.003, a: 0.05 + (i % 2) * 0.025
   }));
-  const lightState = { rightWinOn: true, rightWinA: 1, nextWinToggle: 4.5, lightning: 0, nextLightning: 10.0 };
+  const lightState = {
+    rightWinOn: true,
+    rightWinA: 1,
+    nextWinToggle: 4.5,
+    lightning: 0,
+    lightningX: 0.34,
+    nextLightning: 10.0
+  };
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -64,7 +71,7 @@ window.OtdelScene = (() => {
     ctx.fillStyle = '#05070b';
     ctx.fillRect(0, 0, W, H);
 
-    // Living cinematic breathing camera (all scene lights & rain stay 100% locked!)
+    // Living cinematic breathing camera
     zoomBoost += (targetZoom - zoomBoost) * Math.min(1, dt * 2.5);
     const breathZoom = 1.020 + Math.sin(now * 0.00028) * 0.015;
     const totalZoom = zoomBoost * breathZoom;
@@ -186,17 +193,42 @@ window.OtdelScene = (() => {
     }
     ctx.restore();
 
-    // 5. Distant Lightning
+    // 5. Realistic Distant Sheet Lightning (feathered sky bloom + soft full-scene flash, ZERO hard edge)
     if (cfg.lightning && cfg.rainLevel > 0) {
       lightState.nextLightning -= dt;
       if (lightState.nextLightning <= 0) {
-        lightState.lightning = 0.44; lightState.nextLightning = 11 + Math.random() * 14;
-        setTimeout(() => { lightState.lightning = Math.max(lightState.lightning, 0.28); }, 130);
+        lightState.lightning = 0.55;
+        lightState.lightningX = 0.24 + Math.random() * 0.24; // over the dark forest sky
+        lightState.nextLightning = 11 + Math.random() * 14;
+        setTimeout(() => { lightState.lightning = Math.max(lightState.lightning, 0.34); }, 135);
         setTimeout(() => window.OtdelAudio.thunder(), 420);
       }
-      if (lightState.lightning > 0.01) {
-        ctx.fillStyle = `rgba(195, 222, 255, ${lightState.lightning})`;
-        ctx.fillRect(0, 0, W, H * 0.58);
+      if (lightState.lightning > 0.008) {
+        const L = lightState.lightning;
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+
+        // Cloud sky bloom radiating softly from behind the trees
+        const lx = W * lightState.lightningX;
+        const ly = H * 0.04;
+        const rad = Math.max(W, H) * 0.85;
+        const sky = ctx.createRadialGradient(lx, ly, 10, lx, ly, rad);
+        sky.addColorStop(0, `rgba(210, 232, 255, ${(L * 0.62).toFixed(3)})`);
+        sky.addColorStop(0.28, `rgba(155, 195, 245, ${(L * 0.30).toFixed(3)})`);
+        sky.addColorStop(0.65, `rgba(110, 150, 210, ${(L * 0.09).toFixed(3)})`);
+        sky.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // Gentle vertical ambient wash across the whole scene so ground/puddle catch the flash too
+        const wash = ctx.createLinearGradient(0, 0, 0, H);
+        wash.addColorStop(0, `rgba(190, 218, 255, ${(L * 0.22).toFixed(3)})`);
+        wash.addColorStop(0.55, `rgba(160, 195, 240, ${(L * 0.10).toFixed(3)})`);
+        wash.addColorStop(1, `rgba(120, 160, 215, ${(L * 0.05).toFixed(3)})`);
+        ctx.fillStyle = wash;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.restore();
         lightState.lightning *= Math.pow(0.025, dt);
       }
     }
