@@ -64,13 +64,16 @@ window.OtdelScene = (() => {
     ctx.fillStyle = '#05070b';
     ctx.fillRect(0, 0, W, H);
 
+    // Living cinematic breathing camera (all scene lights & rain stay 100% locked!)
     zoomBoost += (targetZoom - zoomBoost) * Math.min(1, dt * 2.5);
-    const camDriftX = Math.sin(now * 0.00042) * 4.5;
-    const camDriftY = Math.cos(now * 0.00030) * 2.8;
+    const breathZoom = 1.020 + Math.sin(now * 0.00028) * 0.015;
+    const totalZoom = zoomBoost * breathZoom;
+    const camDriftX = Math.sin(now * 0.00031) * 10.0 + Math.cos(now * 0.00017) * 4.5;
+    const camDriftY = Math.cos(now * 0.00024) * 5.8;
 
     const ia = 1376 / 768;
-    const pad = 16;
-    const vw = (W + pad * 2) * zoomBoost, vh = (H + pad * 2) * zoomBoost;
+    const pad = 28;
+    const vw = (W + pad * 2) * totalZoom, vh = (H + pad * 2) * totalZoom;
     let dw, dh;
     if (vw / vh > ia) { dw = vw; dh = vw / ia; } else { dh = vh; dw = vh * ia; }
 
@@ -96,7 +99,7 @@ window.OtdelScene = (() => {
       ctx.fillRect(tx(0.928), ty(0.34), dw * 0.052, dh * 0.22);
     }
 
-    // 3. Porch Bulb + Headlights + Realistic Rotating Blue Beacon («Синий маячок»)
+    // 3. Porch Bulb + Headlights + Realistic Rotating Blue Beacon
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
@@ -117,7 +120,6 @@ window.OtdelScene = (() => {
         cg.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(x, y, dw * 0.022, 0, Math.PI * 2); ctx.fill();
 
-        // Soft feathered fog cone (zero sharp geometric edges)
         const bx = x + dw * 0.048, by = y + dh * 0.075;
         const beam = ctx.createRadialGradient(bx, by, 2, bx, by, dw * 0.11);
         beam.addColorStop(0, 'rgba(255, 232, 180, 0.13)');
@@ -130,31 +132,26 @@ window.OtdelScene = (() => {
       }
     }
 
-    // Realistic Rotating Blue Beacon centered precisely on the dome (0.5295, 0.459)!
     let bluePeak = 0;
     if (cfg.sirens) {
       const rot = (now * 0.0068) % (Math.PI * 2);
-      // Realistic rotating parabolic reflector flash curve
       const facing = Math.max(0, Math.sin(rot));
       bluePeak = 0.16 + Math.pow(facing, 4) * 0.84;
 
       const bx = tx(0.5295), by = ty(0.459);
 
-      // Tight optical dome core
       const core = ctx.createRadialGradient(bx, by, 0, bx, by, dw * 0.032);
       core.addColorStop(0, `rgba(225, 246, 255, ${0.95 * bluePeak})`);
       core.addColorStop(0.35, `rgba(50, 155, 255, ${0.72 * bluePeak})`);
       core.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = core; ctx.beginPath(); ctx.arc(bx, by, dw * 0.032, 0, Math.PI * 2); ctx.fill();
 
-      // Atmospheric mist bloom
       const halo = ctx.createRadialGradient(bx, by, 2, bx, by, dw * 0.16);
       halo.addColorStop(0, `rgba(55, 155, 255, ${0.38 * bluePeak})`);
       halo.addColorStop(0.35, `rgba(25, 95, 220, ${0.15 * bluePeak})`);
       halo.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(bx, by, dw * 0.16, 0, Math.PI * 2); ctx.fill();
 
-      // Subtle anamorphic streak ONLY at peak flash
       if (bluePeak > 0.45) {
         const streakA = (bluePeak - 0.45) / 0.55;
         const fg = ctx.createLinearGradient(bx - dw * 0.085, by, bx + dw * 0.085, by);
@@ -164,14 +161,12 @@ window.OtdelScene = (() => {
         ctx.fillStyle = fg; ctx.fillRect(bx - dw * 0.085, by - 1.2, dw * 0.17, 2.4);
       }
 
-      // Soft blue bounce on the wet puddle underneath the UAZ
       const px = tx(0.54), py = ty(0.87);
       const pg = ctx.createRadialGradient(px, py, 3, px, py, dw * 0.15);
       pg.addColorStop(0, `rgba(45, 130, 245, ${0.24 * bluePeak})`);
       pg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(px, py, dw * 0.15, dh * 0.05, 0, 0, Math.PI * 2); ctx.fill();
 
-      // Soft blue light bounce onto the damp brick wall & window behind UAZ
       const wx = tx(0.57), wy = ty(0.43);
       const wg = ctx.createRadialGradient(wx, wy, 4, wx, wy, dw * 0.13);
       wg.addColorStop(0, `rgba(50, 140, 255, ${0.15 * bluePeak})`);

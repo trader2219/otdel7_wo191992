@@ -2,12 +2,21 @@ window.OtdelAudio = (() => {
   let ctx = null;
   let rainMaster = null;
   let musicMaster = null;
-  let delayNode = null;
+  let sfxMaster = null;
   let active = false;
   let musicVol = 6; // 0..8
-  let rainVol = 3;  // 0..8 (soft background by default!)
+  let rainVol = 3;  // 0..8 (soft rain under soundtrack)
   let rainLevel = 2;
   let isHidden = false;
+
+  // Seamless dual-deck crossfade loop state
+  const XFADE_SEC = 5.5;
+  let musicBuf = null;
+  let musicLoading = false;
+  let currentDeck = null; // { src, gain }
+  let nextXfadeAt = 0;
+  let loopMonitor = null;
+  let clickNoiseBuf = null;
 
   function makeNoiseBuffer(sr, sec, kind) {
     const len = Math.floor(sr * sec);
@@ -27,6 +36,8 @@ window.OtdelAudio = (() => {
           data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.05;
           b6 = w * 0.115926;
         }
+      } else if (kind === 'white') {
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
       } else {
         let last = 0;
         for (let i = 0; i < len; i++) {
@@ -39,99 +50,78 @@ window.OtdelAudio = (() => {
     return buf;
   }
 
-  // Dark atmospheric detective pad (D minor 9th breathing drone)
-  function startAmbientMusic() {
-    const padFilter = ctx.createBiquadFilter();
-    padFilter.type = 'lowpass';
-    padFilter.frequency.value = 360;
-    padFilter.Q.value = 0.8;
-
-    // Slow LFO breathing on the pad filter
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    lfo.frequency.value = 0.07;
-    lfoGain.gain.value = 140;
-    lfo.connect(lfoGain);
-    lfoGain.connect(padFilter.frequency);
-    lfo.start();
-
-    const padGain = ctx.createGain();
-    padGain.gain.value = 0.24;
-    padFilter.connect(padGain);
-    padGain.connect(musicMaster);
-
-    // Warm slightly detuned D minor chord voices (D2, A2, F3, E4)
-    const freqs = [73.42, 73.78, 110.0, 174.61, 329.63];
-    freqs.forEach((f, idx) => {
-      const o = ctx.createOscillator();
-      o.type = idx < 2 ? 'sawtooth' : 'triangle';
-      o.frequency.value = f;
-      const g = ctx.createGain();
-      g.gain.value = idx < 2 ? 0.16 : idx === 4 ? 0.08 : 0.14;
-      o.connect(g);
-      g.connect(padFilter);
-      o.start();
-    });
-
-    // Echo delay for lonely melancholic piano notes
-    delayNode = ctx.createDelay(1.2);
-    delayNode.delayTime.value = 0.48;
-    const fb = ctx.createGain();
-    fb.gain.value = 0.42;
-    const dlp = ctx.createBiquadFilter();
-    dlp.type = 'lowpass';
-    dlp.frequency.value = 1100;
-    delayNode.connect(dlp);
-    dlp.connect(fb);
-    fb.connect(delayNode);
-    dlp.connect(musicMaster);
-
-    scheduleMelancholyNote();
+  function makeFadeCurve(fadeIn) {
+    const n = 64;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const p = i / (n - 1);
+      // Equal-power sine/cosine curve so volume never dips or spikes during crossfade
+      curve[i] = fadeIn ? Math.sin(p * Math.PI * 0.5) : Math.cos(p * Math.PI * 0.5);
+    }
+    return curve;
   }
 
-  const SCALE = [293.66, 329.63, 349.23, 440.0, 523.25, 587.33, 659.25]; // D minor 9
-  let lastNote = -1;
-  function scheduleMelancholyNote() {
-    setTimeout(() => {
-      if (active && !isHidden && ctx && ctx.state === 'running' && musicVol > 0) {
-        let idx;
-        do { idx = Math.floor(Math.random() * SCALE.length); } while (idx === lastNote);
-        lastNote = idx;
-        const freq = SCALE[idx];
-        const now = ctx.currentTime;
+  const FADE_IN_CURVE = makeFadeCurve(true);
+  const FADE_OUT_CURVE = makeFadeCurve(false);
 
-        const o1 = ctx.createOscillator();
-        const o2 = ctx.createOscillator();
-        o1.type = 'sine';
-        o2.type = 'triangle';
-        o1.frequency.value = freq;
-        o2.frequency.value = freq * 2.002;
+  function launchDeck(startAt, fadeSec) {
+    if (!ctx || !musicBuf || !musicMaster) return;
+    const src = ctx.createBufferSource();
+    src.buffer = musicBuf;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startAt);
+    if (fadeSec > 0.05) {
+      gain.gain.setValueCurveAtTime(FADE_IN_CURVE, startAt, fadeSec);
+    } else {
+      gain.gain.setValueAtTime(1.0, startAt);
+    }
+    src.connect(gain);
+    gain.connect(musicMaster);
+    src.start(startAt, 0);
 
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.11, now + 0.04);
-        g.gain.exponentialRampToValueAtTime(0.0004, now + 3.4);
+    if (currentDeck) {
+      const prev = currentDeck;
+      try {
+        prev.gain.gain.cancelScheduledValues(startAt);
+        prev.gain.gain.setValueAtTime(1.0, startAt);
+        prev.gain.gain.setValueCurveAtTime(FADE_OUT_CURVE, startAt, XFADE_SEC);
+        prev.src.stop(startAt + XFADE_SEC + 0.15);
+      } catch (e) {}
+    }
 
-        const g2 = ctx.createGain();
-        g2.gain.value = 0.16;
+    currentDeck = { src, gain };
+    nextXfadeAt = startAt + Math.max(8, musicBuf.duration - XFADE_SEC);
+  }
 
-        const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(1600, now);
-        lp.frequency.exponentialRampToValueAtTime(420, now + 3.0);
+  function startMusicLoopIfReady() {
+    if (!ctx || !musicBuf || currentDeck || isHidden) return;
+    const now = ctx.currentTime + 0.03;
+    launchDeck(now, 1.5);
+    if (!loopMonitor) {
+      loopMonitor = setInterval(() => {
+        if (!ctx || !musicBuf || !currentDeck || isHidden || ctx.state !== 'running') return;
+        if (ctx.currentTime >= nextXfadeAt - 0.35) {
+          const t = Math.max(ctx.currentTime + 0.02, nextXfadeAt);
+          launchDeck(t, XFADE_SEC);
+        }
+      }, 250);
+    }
+  }
 
-        o1.connect(lp);
-        o2.connect(g2);
-        g2.connect(lp);
-        lp.connect(g);
-        g.connect(musicMaster);
-        if (delayNode) g.connect(delayNode);
-
-        o1.start(now); o2.start(now);
-        o1.stop(now + 3.5); o2.stop(now + 3.5);
-      }
-      scheduleMelancholyNote();
-    }, 3200 + Math.random() * 4400);
+  function loadMusicTrack() {
+    if (musicBuf || musicLoading || !ctx) return;
+    musicLoading = true;
+    fetch('./assets/menu_theme.mp3?v=6', { cache: 'force-cache' })
+      .then((r) => r.arrayBuffer())
+      .then((ab) => ctx.decodeAudioData(ab))
+      .then((decoded) => {
+        musicBuf = decoded;
+        musicLoading = false;
+        if (active && !isHidden) startMusicLoopIfReady();
+      })
+      .catch(() => {
+        musicLoading = false;
+      });
   }
 
   function scheduleDrip() {
@@ -167,6 +157,12 @@ window.OtdelAudio = (() => {
       musicMaster.gain.value = 0;
       musicMaster.connect(ctx.destination);
 
+      sfxMaster = ctx.createGain();
+      sfxMaster.gain.value = 0.85;
+      sfxMaster.connect(ctx.destination);
+
+      clickNoiseBuf = makeNoiseBuffer(ctx.sampleRate, 0.08, 'white');
+
       const deepSrc = ctx.createBufferSource();
       deepSrc.buffer = makeNoiseBuffer(ctx.sampleRate, 4, 'brown'); deepSrc.loop = true;
       const deepLp = ctx.createBiquadFilter(); deepLp.type = 'lowpass'; deepLp.frequency.value = 440;
@@ -180,27 +176,30 @@ window.OtdelAudio = (() => {
       const mg = ctx.createGain(); mg.gain.value = 0.28;
       midSrc.connect(midBp); midBp.connect(midSh); midSh.connect(mg); mg.connect(rainMaster); midSrc.start();
 
-      startAmbientMusic();
+      loadMusicTrack();
       scheduleDrip();
+    } else if (!musicBuf && !musicLoading) {
+      loadMusicTrack();
     }
+
     if (ctx.state === 'suspended' && !isHidden) ctx.resume().catch(() => {});
-    syncGains(0.8);
+    if (musicBuf && !currentDeck && !isHidden) startMusicLoopIfReady();
+    syncGains(0.6);
   }
 
   function syncGains(ramp = 0.25) {
     if (!ctx || !rainMaster || !musicMaster) return;
     const lvl = rainLevel === 2 ? 1.0 : rainLevel === 1 ? 0.45 : 0.0;
-    const rTarget = (active && !isHidden) ? (rainVol / 8) * 0.48 * lvl : 0;
-    const mTarget = (active && !isHidden) ? (musicVol / 8) * 0.72 : 0;
+    const rTarget = (active && !isHidden) ? (rainVol / 8) * 0.44 * lvl : 0;
+    const mTarget = (active && !isHidden) ? (musicVol / 8) * 0.78 : 0;
     rainMaster.gain.setTargetAtTime(rTarget, ctx.currentTime, ramp);
     musicMaster.gain.setTargetAtTime(mTarget, ctx.currentTime, ramp);
   }
 
-  // Immediately silence audio when user presses Home / switches apps!
   function onHide() {
     isHidden = true;
     if (ctx && ctx.state === 'running') {
-      syncGains(0.05);
+      syncGains(0.04);
       ctx.suspend().catch(() => {});
     }
   }
@@ -208,7 +207,8 @@ window.OtdelAudio = (() => {
     isHidden = false;
     if (active && ctx) {
       ctx.resume().catch(() => {});
-      syncGains(0.4);
+      if (musicBuf && !currentDeck) startMusicLoopIfReady();
+      syncGains(0.35);
     }
   }
   document.addEventListener('visibilitychange', () => { document.hidden ? onHide() : onShow(); });
@@ -216,15 +216,67 @@ window.OtdelAudio = (() => {
   window.addEventListener('pagehide', onHide);
   window.addEventListener('focus', onShow);
 
-  function click(pitch = 480) {
-    if (!active || isHidden || !ctx || ctx.state !== 'running') return;
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(pitch, ctx.currentTime);
-    o.frequency.exponentialRampToValueAtTime(pitch * 0.58, ctx.currentTime + 0.045);
-    g.gain.setValueAtTime(0.055, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
-    o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.055);
+  // Tactile noir UI SFX (mechanical radio switch / folder tap)
+  function sfx(type = 'tap') {
+    try {
+      if (navigator.vibrate) navigator.vibrate(type === 'start' ? 16 : 8);
+    } catch (e) {}
+    if (!active || isHidden || !ctx || ctx.state !== 'running' || !sfxMaster) return;
+    const now = ctx.currentTime;
+
+    if (type === 'tap' || type === 'back' || type === 'step') {
+      // Dry mechanical click body
+      const osc = ctx.createOscillator();
+      const og = ctx.createGain();
+      osc.type = 'triangle';
+      const f0 = type === 'step' ? 540 : type === 'back' ? 210 : 280;
+      const f1 = type === 'step' ? 320 : type === 'back' ? 95 : 118;
+      const dur = type === 'step' ? 0.022 : 0.036;
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + dur);
+      og.gain.setValueAtTime(type === 'step' ? 0.055 : 0.08, now);
+      og.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      osc.connect(og); og.connect(sfxMaster);
+      osc.start(now); osc.stop(now + dur + 0.005);
+
+      // Subtle tactile transient tick (filtered noise)
+      if (clickNoiseBuf) {
+        const ns = ctx.createBufferSource();
+        ns.buffer = clickNoiseBuf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = type === 'step' ? 2400 : type === 'back' ? 1200 : 1850;
+        bp.Q.value = 1.6;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(type === 'step' ? 0.04 : 0.06, now);
+        ng.gain.exponentialRampToValueAtTime(0.0008, now + 0.018);
+        ns.connect(bp); bp.connect(ng); ng.connect(sfxMaster);
+        ns.start(now); ns.stop(now + 0.022);
+      }
+    } else if (type === 'start') {
+      // Deep atmospheric confirm thud + short radio squelch
+      const sub = ctx.createOscillator();
+      const sg = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(115, now);
+      sub.frequency.exponentialRampToValueAtTime(42, now + 0.28);
+      sg.gain.setValueAtTime(0.18, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+      sub.connect(sg); sg.connect(sfxMaster);
+      sub.start(now); sub.stop(now + 0.32);
+
+      if (clickNoiseBuf) {
+        const ns = ctx.createBufferSource();
+        ns.buffer = clickNoiseBuf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = 2.4;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.08, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        ns.connect(bp); bp.connect(ng); ng.connect(sfxMaster);
+        ns.start(now); ns.stop(now + 0.07);
+      }
+    }
   }
 
   function thunder() {
@@ -265,7 +317,8 @@ window.OtdelAudio = (() => {
     setRainVol(v) { rainVol = Math.max(0, Math.min(8, v)); syncGains(); },
     getRainVol() { return rainVol; },
     setRainLevel(l) { rainLevel = l; syncGains(); },
-    click,
+    click(pitch) { sfx(pitch < 450 ? 'back' : 'tap'); },
+    sfx,
     thunder
   };
 })();

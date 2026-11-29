@@ -43,13 +43,13 @@ window.OtdelUI = (() => {
     document.getElementById('audioWaves').style.opacity = on ? '1' : '0.25';
   }
 
-  function closeSub() {
-    window.OtdelAudio.click(400);
+  function closeSub(silent = false) {
+    if (!silent) window.OtdelAudio.sfx('back');
     document.body.classList.remove('sub-open');
   }
 
-  function openSub(kind) {
-    window.OtdelAudio.click(520);
+  function openSub(kind, silent = false) {
+    if (!silent) window.OtdelAudio.sfx('tap');
     document.body.classList.add('sub-open');
 
     if (kind === 'story') {
@@ -64,8 +64,8 @@ window.OtdelUI = (() => {
         <button class="back-btn" id="backBtn">← Назад</button>
       `;
       sub.querySelectorAll('[data-sh]').forEach((b) => b.addEventListener('click', () => {
-        window.OtdelAudio.click(620);
-        closeSub();
+        window.OtdelAudio.sfx('start');
+        closeSub(true);
         window.OtdelScene.zoomToDoor();
         const fade = document.getElementById('fadeOverlay');
         fade.classList.add('active');
@@ -94,13 +94,18 @@ window.OtdelUI = (() => {
         <button class="back-btn" id="backBtn">← Назад</button>
       `;
       const cycleRain = (dir) => {
+        window.OtdelAudio.sfx('step');
         const l = (window.OtdelScene.cfg.rainLevel + dir + 3) % 3;
         window.OtdelScene.cfg.rainLevel = l; window.OtdelAudio.setRainLevel(l);
-        saveSettings(); openSub('sandbox');
+        saveSettings(); openSub('sandbox', true);
       };
       sub.querySelector('#sbRainPrev').addEventListener('click', () => cycleRain(-1));
       sub.querySelector('#sbRainNext').addEventListener('click', () => cycleRain(1));
-      sub.querySelector('#startSb').addEventListener('click', () => { closeSub(); toast('Свободная смена готова к подключению карты!'); });
+      sub.querySelector('#startSb').addEventListener('click', () => {
+        window.OtdelAudio.sfx('start');
+        closeSub(true);
+        toast('Свободная смена готова к подключению карты!');
+      });
     } else if (kind === 'dossier') {
       const list = [
         { img: './assets/portraits/semenych.jpg', name: 'Семёныч', role: 'Участковый', cut: false },
@@ -182,21 +187,27 @@ window.OtdelUI = (() => {
         </div>
         <button class="back-btn" id="backBtn">← Назад</button>
       `;
-      sub.querySelector('#mDown').addEventListener('click', () => { window.OtdelAudio.setMusicVol(window.OtdelAudio.getMusicVol() - 1); saveSettings(); openSub('settings'); });
-      sub.querySelector('#mUp').addEventListener('click', () => { window.OtdelAudio.setMusicVol(window.OtdelAudio.getMusicVol() + 1); saveSettings(); openSub('settings'); });
-      sub.querySelector('#rvDown').addEventListener('click', () => { window.OtdelAudio.setRainVol(window.OtdelAudio.getRainVol() - 1); saveSettings(); openSub('settings'); });
-      sub.querySelector('#rvUp').addEventListener('click', () => { window.OtdelAudio.setRainVol(window.OtdelAudio.getRainVol() + 1); saveSettings(); openSub('settings'); });
-      sub.querySelector('#rDown').addEventListener('click', () => { const l = (c.rainLevel + 2) % 3; c.rainLevel = l; window.OtdelAudio.setRainLevel(l); saveSettings(); openSub('settings'); });
-      sub.querySelector('#rUp').addEventListener('click', () => { const l = (c.rainLevel + 1) % 3; c.rainLevel = l; window.OtdelAudio.setRainLevel(l); saveSettings(); openSub('settings'); });
-      const togS = () => { c.sirens = !c.sirens; saveSettings(); openSub('settings'); };
-      const togH = () => { c.headlights = !c.headlights; saveSettings(); openSub('settings'); };
-      const togL = () => { c.lightning = !c.lightning; saveSettings(); openSub('settings'); };
+      const stepUpdate = (fn) => {
+        window.OtdelAudio.sfx('step');
+        fn();
+        saveSettings();
+        openSub('settings', true);
+      };
+      sub.querySelector('#mDown').addEventListener('click', () => stepUpdate(() => window.OtdelAudio.setMusicVol(window.OtdelAudio.getMusicVol() - 1)));
+      sub.querySelector('#mUp').addEventListener('click', () => stepUpdate(() => window.OtdelAudio.setMusicVol(window.OtdelAudio.getMusicVol() + 1)));
+      sub.querySelector('#rvDown').addEventListener('click', () => stepUpdate(() => window.OtdelAudio.setRainVol(window.OtdelAudio.getRainVol() - 1)));
+      sub.querySelector('#rvUp').addEventListener('click', () => stepUpdate(() => window.OtdelAudio.setRainVol(window.OtdelAudio.getRainVol() + 1)));
+      sub.querySelector('#rDown').addEventListener('click', () => stepUpdate(() => { const l = (c.rainLevel + 2) % 3; c.rainLevel = l; window.OtdelAudio.setRainLevel(l); }));
+      sub.querySelector('#rUp').addEventListener('click', () => stepUpdate(() => { const l = (c.rainLevel + 1) % 3; c.rainLevel = l; window.OtdelAudio.setRainLevel(l); }));
+      const togS = () => stepUpdate(() => { c.sirens = !c.sirens; });
+      const togH = () => stepUpdate(() => { c.headlights = !c.headlights; });
+      const togL = () => stepUpdate(() => { c.lightning = !c.lightning; });
       sub.querySelector('#sTog1').addEventListener('click', togS); sub.querySelector('#sTog2').addEventListener('click', togS);
       sub.querySelector('#hTog1').addEventListener('click', togH); sub.querySelector('#hTog2').addEventListener('click', togH);
       sub.querySelector('#lTog1').addEventListener('click', togL); sub.querySelector('#lTog2').addEventListener('click', togL);
     }
 
-    sub.querySelector('#backBtn').addEventListener('click', closeSub);
+    sub.querySelector('#backBtn').addEventListener('click', () => closeSub(false));
   }
 
   return {
@@ -204,6 +215,12 @@ window.OtdelUI = (() => {
       loadSettings();
       window.OtdelAudio.enable();
       syncAudio();
+
+      // Cinematic intro fade-in
+      requestAnimationFrame(() => {
+        setTimeout(() => document.body.classList.add('intro-ready'), 90);
+        setTimeout(() => document.body.classList.add('intro-done'), 1450);
+      });
 
       const unlock = () => {
         if (window.OtdelAudio.isActive()) window.OtdelAudio.enable();
@@ -223,6 +240,7 @@ window.OtdelUI = (() => {
       document.getElementById('audioBtn').addEventListener('click', (e) => {
         e.stopPropagation();
         window.OtdelAudio.toggle();
+        window.OtdelAudio.sfx('step');
         syncAudio();
       });
     }

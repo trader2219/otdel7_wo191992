@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Отдел №7</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/style.css?v=5" />
+  <link rel="stylesheet" href="./css/style.css?v=6" />
 </head>
 <body>
   <canvas id="sceneCanvas"></canvas>
   <div class="vignette"></div>
+  <div id="introCurtain" class="intro-curtain"></div>
   <div id="fadeOverlay" class="fade-overlay"></div>
 
   <button id="audioBtn" class="audio-corner" title="Звук">
@@ -23,6 +24,7 @@
     <div class="title-wrap">
       <img class="game-logo" src="./assets/logo.png?v=4" alt="ОТДЕЛ №7" />
       <div class="game-sub">Опорный пункт</div>
+      <div class="game-studio">Студия 07</div>
     </div>
 
     <nav class="menu-nav">
@@ -38,9 +40,9 @@
   <section class="sub-screen" id="subScreen"></section>
   <div id="toast" class="toast"></div>
 
-  <script src="./js/audio.js?v=5"></script>
-  <script src="./js/scene.js?v=5"></script>
-  <script src="./js/ui.js?v=5"></script>
+  <script src="./js/audio.js?v=6"></script>
+  <script src="./js/scene.js?v=6"></script>
+  <script src="./js/ui.js?v=6"></script>
   <script>
     window.addEventListener('load', () => {
       window.OtdelScene.start(document.getElementById('sceneCanvas'));

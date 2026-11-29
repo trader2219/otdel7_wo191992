@@ -44,6 +44,20 @@ body.sub-open .vignette {
     linear-gradient(90deg, rgba(4, 6, 10, 0.94) 0%, rgba(4, 6, 10, 0.78) 46%, rgba(4, 6, 10, 0.40) 100%);
 }
 
+/* Cinematic Intro Curtain */
+.intro-curtain {
+  position: fixed;
+  inset: 0;
+  background: #030508;
+  opacity: 1;
+  pointer-events: none;
+  z-index: 45;
+  transition: opacity 1.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+body.intro-ready .intro-curtain {
+  opacity: 0;
+}
+
 .fade-overlay {
   position: fixed;
   inset: 0;
@@ -62,12 +76,14 @@ body.sub-open .vignette {
   z-index: 30;
   background: transparent;
   border: none;
-  padding: 6px;
+  padding: 8px;
   cursor: pointer;
-  opacity: 0.42;
-  transition: opacity 0.2s ease;
+  opacity: 0;
+  transition: opacity 0.6s ease 0.85s;
 }
-.audio-corner:hover, .audio-corner.on { opacity: 0.92; }
+body.intro-ready .audio-corner { opacity: 0.42; }
+body.intro-ready .audio-corner:hover,
+body.intro-ready .audio-corner.on { opacity: 0.92; transition: opacity 0.2s ease; }
 .audio-corner svg {
   width: 19px;
   height: 19px;
@@ -99,6 +115,13 @@ body.sub-open .menu-screen {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity 0.9s ease 0.32s, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.32s;
+}
+body.intro-ready .title-wrap {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .game-logo {
@@ -114,7 +137,17 @@ body.sub-open .menu-screen {
   font-size: clamp(9px, 1.05vw, 10.5px);
   font-weight: 300;
   letter-spacing: 0.34em;
-  color: rgba(232, 229, 220, 0.46);
+  color: rgba(232, 229, 220, 0.50);
+  text-transform: uppercase;
+}
+
+.game-studio {
+  margin-top: 2px;
+  padding-left: 2px;
+  font-size: clamp(7.5px, 0.85vw, 9px);
+  font-weight: 300;
+  letter-spacing: 0.30em;
+  color: rgba(232, 229, 220, 0.28);
   text-transform: uppercase;
 }
 
@@ -131,7 +164,7 @@ body.sub-open .menu-screen {
   position: relative;
   background: transparent;
   border: none;
-  padding: 5px 12px 5px 0;
+  padding: 5px 14px 5px 0;
   color: rgba(232, 229, 220, 0.56);
   font-family: inherit;
   font-size: clamp(14px, 2.0vw, 19px);
@@ -141,7 +174,22 @@ body.sub-open .menu-screen {
   text-align: left;
   cursor: pointer;
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95);
-  transition: color 0.18s ease, transform 0.18s ease, text-shadow 0.18s ease;
+  opacity: 0;
+  transform: translateX(-10px);
+  transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease, text-shadow 0.18s ease;
+}
+.menu-link:nth-child(1) { transition-delay: 0.52s, 0.52s, 0s, 0s; }
+.menu-link:nth-child(2) { transition-delay: 0.60s, 0.60s, 0s, 0s; }
+.menu-link:nth-child(3) { transition-delay: 0.68s, 0.68s, 0s, 0s; }
+.menu-link:nth-child(4) { transition-delay: 0.76s, 0.76s, 0s, 0s; }
+
+body.intro-ready .menu-link {
+  opacity: 1;
+  transform: translateX(0);
+}
+body.intro-done .menu-link {
+  transition-delay: 0s !important;
+  transition: color 0.18s ease, transform 0.14s ease, text-shadow 0.18s ease;
 }
 
 .menu-link::before {
@@ -165,15 +213,22 @@ body.sub-open .menu-screen {
   margin-right: 9px;
 }
 
+.menu-link:active {
+  transform: translateX(3px);
+}
+
 .menu-footer {
   font-size: 10px;
   font-weight: 300;
   letter-spacing: 0.22em;
   color: rgba(232, 229, 220, 0.28);
   text-transform: uppercase;
+  opacity: 0;
+  transition: opacity 0.6s ease 0.88s;
 }
+body.intro-ready .menu-footer { opacity: 1; }
 
-/* Sub-Screens (compact width so UAZ stays unobstructed + clean gap above Назад) */
+/* Sub-Screens */
 .sub-screen {
   position: fixed;
   inset: 0;
@@ -220,7 +275,7 @@ body.sub-open .sub-screen {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 5px 0;
+  padding: 4px 0;
   border-bottom: 1px solid rgba(232, 229, 220, 0.08);
 }
 
@@ -235,22 +290,22 @@ body.sub-open .sub-screen {
 .opt-stepper {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 
 .step-arrow {
   background: transparent;
   border: none;
-  color: rgba(232, 229, 220, 0.5);
+  color: rgba(232, 229, 220, 0.54);
   font-size: 14px;
-  padding: 3px 8px;
+  padding: 6px 12px;
   cursor: pointer;
-  transition: color 0.15s;
+  transition: color 0.15s, transform 0.12s;
 }
-.step-arrow:hover, .step-arrow:active { color: #ffffff; }
+.step-arrow:hover, .step-arrow:active { color: #ffffff; transform: scale(1.12); }
 
 .step-val {
-  min-width: 62px;
+  min-width: 58px;
   text-align: center;
   font-size: clamp(12.5px, 1.6vw, 14px);
   font-weight: 400;
@@ -301,7 +356,7 @@ body.sub-open .sub-screen {
   margin-top: 10px;
   background: transparent;
   border: none;
-  padding: 6px 12px 6px 0;
+  padding: 6px 14px 6px 0;
   color: rgba(232, 229, 220, 0.65);
   font-family: inherit;
   font-size: 13.5px;
