@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Отдел №7</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/style.css?v=3" />
+  <link rel="stylesheet" href="./css/style.css?v=4" />
 </head>
 <body>
   <canvas id="sceneCanvas"></canvas>
@@ -21,7 +21,7 @@
 
   <main class="menu-screen" id="mainScreen">
     <div class="title-wrap">
-      <h1 class="game-title">ОТДЕЛ №7</h1>
+      <img class="game-logo" src="./assets/logo.png?v=4" alt="ОТДЕЛ №7" />
       <div class="game-sub">Опорный пункт</div>
     </div>
 
@@ -32,21 +32,21 @@
       <button class="menu-link" data-sub="settings">Настройки</button>
     </nav>
 
-    <div class="menu-footer">v0.3</div>
+    <div class="menu-footer">v0.1</div>
   </main>
 
   <section class="sub-screen" id="subScreen"></section>
   <div id="toast" class="toast"></div>
 
-  <script src="./js/audio.js?v=3"></script>
-  <script src="./js/scene.js?v=3"></script>
-  <script src="./js/ui.js?v=3"></script>
+  <script src="./js/audio.js?v=4"></script>
+  <script src="./js/scene.js?v=4"></script>
+  <script src="./js/ui.js?v=4"></script>
   <script>
     window.addEventListener('load', () => {
       window.OtdelScene.start(document.getElementById('sceneCanvas'));
       window.OtdelUI.init();
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js?v=3').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=4').catch(() => {});
       }
     });
   </script>

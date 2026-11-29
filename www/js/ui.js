@@ -2,6 +2,33 @@ window.OtdelUI = (() => {
   const sub = document.getElementById('subScreen');
   const toastEl = document.getElementById('toast');
   let toastT = null;
+  function saveSettings() {
+    try {
+      const c = window.OtdelScene.cfg;
+      localStorage.setItem('otdel7_settings', JSON.stringify({
+        vol: window.OtdelAudio.getVolume(),
+        rainLevel: c.rainLevel,
+        sirens: c.sirens,
+        headlights: c.headlights,
+        lightning: c.lightning
+      }));
+    } catch (e) {}
+  }
+
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem('otdel7_settings');
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      const c = window.OtdelScene.cfg;
+      if (typeof d.vol === 'number') window.OtdelAudio.setVolume(d.vol);
+      if (typeof d.rainLevel === 'number') { c.rainLevel = d.rainLevel; window.OtdelAudio.setRainLevel(d.rainLevel); }
+      if (typeof d.sirens === 'boolean') c.sirens = d.sirens;
+      if (typeof d.headlights === 'boolean') c.headlights = d.headlights;
+      if (typeof d.lightning === 'boolean') c.lightning = d.lightning;
+    } catch (e) {}
+  }
+
 
   function toast(msg) {
     toastEl.textContent = msg; toastEl.classList.add('show');
@@ -144,13 +171,13 @@ window.OtdelUI = (() => {
         </div>
         <button class="back-btn" id="backBtn">← Назад</button>
       `;
-      sub.querySelector('#vDown').addEventListener('click', () => { window.OtdelAudio.setVolume(window.OtdelAudio.getVolume() - 1); openSub('settings'); });
-      sub.querySelector('#vUp').addEventListener('click', () => { window.OtdelAudio.setVolume(window.OtdelAudio.getVolume() + 1); openSub('settings'); });
-      sub.querySelector('#rDown').addEventListener('click', () => { const l = (c.rainLevel + 2) % 3; c.rainLevel = l; window.OtdelAudio.setRainLevel(l); openSub('settings'); });
-      sub.querySelector('#rUp').addEventListener('click', () => { const l = (c.rainLevel + 1) % 3; c.rainLevel = l; window.OtdelAudio.setRainLevel(l); openSub('settings'); });
-      const togS = () => { c.sirens = !c.sirens; openSub('settings'); };
-      const togH = () => { c.headlights = !c.headlights; openSub('settings'); };
-      const togL = () => { c.lightning = !c.lightning; openSub('settings'); };
+      sub.querySelector('#vDown').addEventListener('click', () => { window.OtdelAudio.setVolume(window.OtdelAudio.getVolume() - 1); saveSettings(); openSub('settings'); });
+      sub.querySelector('#vUp').addEventListener('click', () => { window.OtdelAudio.setVolume(window.OtdelAudio.getVolume() + 1); saveSettings(); openSub('settings'); });
+      sub.querySelector('#rDown').addEventListener('click', () => { const l = (c.rainLevel + 2) % 3; c.rainLevel = l; window.OtdelAudio.setRainLevel(l); saveSettings(); openSub('settings'); });
+      sub.querySelector('#rUp').addEventListener('click', () => { const l = (c.rainLevel + 1) % 3; c.rainLevel = l; window.OtdelAudio.setRainLevel(l); saveSettings(); openSub('settings'); });
+      const togS = () => { c.sirens = !c.sirens; saveSettings(); openSub('settings'); };
+      const togH = () => { c.headlights = !c.headlights; saveSettings(); openSub('settings'); };
+      const togL = () => { c.lightning = !c.lightning; saveSettings(); openSub('settings'); };
       sub.querySelector('#sTog1').addEventListener('click', togS); sub.querySelector('#sTog2').addEventListener('click', togS);
       sub.querySelector('#hTog1').addEventListener('click', togH); sub.querySelector('#hTog2').addEventListener('click', togH);
       sub.querySelector('#lTog1').addEventListener('click', togL); sub.querySelector('#lTog2').addEventListener('click', togL);
@@ -161,6 +188,7 @@ window.OtdelUI = (() => {
 
   return {
     init() {
+      loadSettings();
       const firstTap = () => {
         window.OtdelAudio.enable();
         syncAudio();

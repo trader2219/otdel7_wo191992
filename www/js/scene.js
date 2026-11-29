@@ -17,7 +17,8 @@ window.OtdelScene = (() => {
     }
     if (nx >= 0.405 && nx <= 0.590) return { y: 0.494 + (nx - 0.405) * 0.04, type: 'metal' };
     if (nx >= 0.590 && nx <= 0.678) return { y: 0.598 + (nx - 0.590) * 0.18, type: 'metal' };
-    return { y: 0.77 + Math.random() * 0.20, type: 'puddle' };
+    if (nx >= 0.36 && nx <= 0.79) return { y: 0.83 + Math.random() * 0.13, type: 'puddle' };
+    return { y: 0.78 + Math.random() * 0.18, type: 'ground' };
   }
 
   function spawnDrop(layer, randomY = false) {
@@ -116,10 +117,16 @@ window.OtdelScene = (() => {
         cg.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(x, y, dw * 0.022, 0, Math.PI * 2); ctx.fill();
 
-        const beam = ctx.createRadialGradient(x + dw * 0.05, y + dh * 0.08, 4, x + dw * 0.05, y + dh * 0.08, dw * 0.12);
-        beam.addColorStop(0, 'rgba(255, 226, 165, 0.13)'); beam.addColorStop(1, 'rgba(0,0,0,0)');
+        // Soft feathered fog cone (zero sharp geometric edges)
+        const bx = x + dw * 0.048, by = y + dh * 0.075;
+        const beam = ctx.createRadialGradient(bx, by, 2, bx, by, dw * 0.11);
+        beam.addColorStop(0, 'rgba(255, 232, 180, 0.13)');
+        beam.addColorStop(0.45, 'rgba(255, 218, 150, 0.05)');
+        beam.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = beam;
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dw * 0.12, y + dh * 0.14); ctx.lineTo(x + dw * 0.01, y + dh * 0.19); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(bx, by, dw * 0.095, dh * 0.065, 0.42, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
 
@@ -163,6 +170,13 @@ window.OtdelScene = (() => {
       pg.addColorStop(0, `rgba(45, 130, 245, ${0.24 * bluePeak})`);
       pg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(px, py, dw * 0.15, dh * 0.05, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Soft blue light bounce onto the damp brick wall & window behind UAZ
+      const wx = tx(0.57), wy = ty(0.43);
+      const wg = ctx.createRadialGradient(wx, wy, 4, wx, wy, dw * 0.13);
+      wg.addColorStop(0, `rgba(50, 140, 255, ${0.15 * bluePeak})`);
+      wg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = wg; ctx.beginPath(); ctx.arc(wx, wy, dw * 0.13, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
 
