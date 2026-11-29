@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       ota_url:
-        description: 'Ссылка GitHub Pages (при 1-м запуске оставь пустой)'
+        description: 'Ссылка GitHub Pages для автообновлений'
         required: false
-        default: ''
+        default: 'https://trader2219.github.io/otdel7_wo191992/www/'
 
 permissions:
   contents: write
@@ -47,12 +47,52 @@ jobs:
             fs.writeFileSync('capacitor.config.json', JSON.stringify(cfg, null, 2));
           "
 
-      - name: Build Android APK
+      - name: Build Android APK (Immersive Fullscreen)
         run: |
           npm install
           npx cap add android
           npx cap sync android
           sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
+          cat << 'EOF' > android/app/src/main/java/com/otdel7/precinct7/MainActivity.java
+          package com.otdel7.precinct7;
+
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.view.WindowManager;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  hideSystemBars();
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) hideSystemBars();
+              }
+
+              private void hideSystemBars() {
+                  WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                      WindowManager.LayoutParams lp = getWindow().getAttributes();
+                      lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                      getWindow().setAttributes(lp);
+                  }
+                  WindowInsetsControllerCompat ctrl = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                  if (ctrl != null) {
+                      ctrl.hide(WindowInsetsCompat.Type.systemBars());
+                      ctrl.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                  }
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+              }
+          }
+          EOF
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
           for dir in android/app/src/main/res/mipmap-*dpi; do
             [ -d "$dir" ] && cp www/assets/icon_512.png "$dir/ic_launcher.png" && cp www/assets/icon_512.png "$dir/ic_launcher_round.png" || true
