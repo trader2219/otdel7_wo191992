@@ -1,14 +1,21 @@
 window.OtdelUI = (() => {
   const drawer = document.getElementById('rightDrawer');
   const toastEl = document.getElementById('toast');
-  let active = null;
-  let toastT = null;
+  let active = null, toastT = null;
 
   function toast(msg) {
-    toastEl.textContent = msg;
-    toastEl.classList.add('show');
-    clearTimeout(toastT);
-    toastT = setTimeout(() => toastEl.classList.remove('show'), 2400);
+    toastEl.textContent = msg; toastEl.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2400);
+  }
+
+  function syncAudioIcon() {
+    const on = window.OtdelAudio.isActive();
+    const btn = document.getElementById('audioBtn');
+    const waves = document.getElementById('audioWaves');
+    const hint = document.getElementById('tapHint');
+    if (btn) btn.classList.toggle('on', on);
+    if (waves) waves.style.opacity = on ? '1' : '0.25';
+    if (hint && on) hint.classList.add('hidden');
   }
 
   function close() {
@@ -33,21 +40,27 @@ window.OtdelUI = (() => {
       `;
       drawer.querySelectorAll('[data-sh]').forEach((b) => b.addEventListener('click', () => {
         window.OtdelAudio.click(640);
-        toast(`Смена ${b.dataset.sh} выбрана · Подключим игровую сцену в следующем апдейте`);
+        close();
+        window.OtdelScene.zoomToDoor();
+        const fade = document.getElementById('fadeOverlay');
+        fade.classList.add('active');
+        setTimeout(() => {
+          fade.classList.remove('active');
+          window.OtdelScene.resetZoom();
+          toast(`Смена ${b.dataset.sh} · Скоро подключим игровую сцену участка!`);
+        }, 900);
       }));
     } else if (kind === 'sandbox') {
       drawer.innerHTML = `
         <div class="drawer-head"><span class="drawer-title">СВОБОДНАЯ СМЕНА</span><button class="drawer-close" id="dc">✕</button></div>
-        <div class="shift-desc">Бесконечный режим с рандомайзером посетителей, случайными ЧП и переключением между ролями.</div>
+        <div class="shift-desc">Бесконечный режим с рандомайзером посетителей, случайными ЧП и переключением ролей.</div>
         <div class="set-row"><span>Погода</span><div class="toggle-pair">
           <button class="tog-btn ${window.OtdelScene.cfg.rainLevel===0?'active':''}" data-sr="0">ЯСНО</button>
           <button class="tog-btn ${window.OtdelScene.cfg.rainLevel>0?'active':''}" data-sr="2">ЛИВЕНЬ</button>
         </div></div>
       `;
       drawer.querySelectorAll('[data-sr]').forEach((b) => b.addEventListener('click', () => {
-        const l = Number(b.dataset.sr);
-        window.OtdelScene.cfg.rainLevel = l;
-        window.OtdelAudio.setRainLevel(l);
+        const l = Number(b.dataset.sr); window.OtdelScene.cfg.rainLevel = l; window.OtdelAudio.setRainLevel(l);
         active = null; open('sandbox');
       }));
     } else if (kind === 'dossier') {
@@ -84,26 +97,25 @@ window.OtdelUI = (() => {
           <button class="tog-btn ${c.sirens?'active':''}" data-s="1">ВКЛ</button>
           <button class="tog-btn ${!c.sirens?'active':''}" data-s="0">ВЫКЛ</button>
         </div></div>
+        <div class="set-row"><span>Фары в тумане</span><div class="toggle-pair">
+          <button class="tog-btn ${c.headlights?'active':''}" data-h="1">ВКЛ</button>
+          <button class="tog-btn ${!c.headlights?'active':''}" data-h="0">ВЫКЛ</button>
+        </div></div>
         <div class="set-row"><span>Молнии</span><div class="toggle-pair">
           <button class="tog-btn ${c.lightning?'active':''}" data-l="1">ВКЛ</button>
           <button class="tog-btn ${!c.lightning?'active':''}" data-l="0">ВЫКЛ</button>
         </div></div>
       `;
       drawer.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => {
-        window.OtdelAudio.setVolume(Number(b.dataset.v));
-        window.OtdelAudio.click(500 + Number(b.dataset.v) * 25);
+        window.OtdelAudio.setVolume(Number(b.dataset.v)); window.OtdelAudio.click(500 + Number(b.dataset.v) * 25);
         active = null; open('settings');
       }));
       drawer.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => {
-        const l = Number(b.dataset.r); c.rainLevel = l; window.OtdelAudio.setRainLevel(l);
-        active = null; open('settings');
+        const l = Number(b.dataset.r); c.rainLevel = l; window.OtdelAudio.setRainLevel(l); active = null; open('settings');
       }));
-      drawer.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => {
-        c.sirens = b.dataset.s === '1'; active = null; open('settings');
-      }));
-      drawer.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => {
-        c.lightning = b.dataset.l === '1'; active = null; open('settings');
-      }));
+      drawer.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { c.sirens = b.dataset.s === '1'; active = null; open('settings'); }));
+      drawer.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', () => { c.headlights = b.dataset.h === '1'; active = null; open('settings'); }));
+      drawer.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => { c.lightning = b.dataset.l === '1'; active = null; open('settings'); }));
     }
 
     const closeBtn = drawer.querySelector('#dc');
@@ -113,12 +125,20 @@ window.OtdelUI = (() => {
 
   return {
     init() {
+      // Smooth auto-start rain ambience on first tap anywhere
+      const firstTap = () => {
+        window.OtdelAudio.enable();
+        syncAudioIcon();
+        window.removeEventListener('pointerdown', firstTap);
+      };
+      window.addEventListener('pointerdown', firstTap, { once: true });
+
       document.querySelectorAll('.op-btn[data-drawer]').forEach((b) => b.addEventListener('click', () => open(b.dataset.drawer)));
       document.getElementById('audioBtn').addEventListener('click', (e) => {
-        const on = window.OtdelAudio.toggle();
-        e.currentTarget.classList.toggle('on', on);
-        e.currentTarget.querySelector('span').textContent = on ? 'АТМОСФЕРА: ВКЛ' : 'АТМОСФЕРА: ВЫКЛ';
-        if (on) window.OtdelAudio.click(600);
+        e.stopPropagation();
+        window.OtdelAudio.toggle();
+        syncAudioIcon();
+        if (window.OtdelAudio.isActive()) window.OtdelAudio.click(600);
       });
     }
   };
