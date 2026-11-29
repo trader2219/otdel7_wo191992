@@ -151,47 +151,60 @@ window.OtdelScene = (() => {
       const rx = tx(0.494), ry = ty(0.486);
       const bx = tx(0.530), by = ty(0.489);
 
+      // Pure optical volumetric siren bloom + anamorphic flare + wet hood/wall/puddle bounce (zero flat 2D boxes!)
       ctx.save();
-      // Compact rooftop lightbar housing
-      ctx.fillStyle = '#0e131b';
-      ctx.fillRect(rx - 9, ry - 4, (bx - rx) + 18, 7);
-      ctx.fillStyle = redOn > 0.5 ? '#ff3b3b' : '#4a1212';
-      ctx.fillRect(rx - 7, ry - 3, (bx - rx) * 0.48, 5);
-      ctx.fillStyle = blueOn > 0.5 ? '#3b9eff' : '#10244a';
-      ctx.fillRect(bx - (bx - rx) * 0.40, by - 3, (bx - rx) * 0.48, 5);
-
       ctx.globalCompositeOperation = 'lighter';
       if (redOn > 0.2) {
-        const g = ctx.createRadialGradient(rx, ry, 2, rx, ry, dw * 0.16);
-        g.addColorStop(0, `rgba(255, 60, 60, ${0.72 * redOn})`);
-        g.addColorStop(0.28, `rgba(220, 38, 38, ${0.24 * redOn})`);
+        // Hot optical core + atmospheric mist bloom
+        const g = ctx.createRadialGradient(rx, ry, 0, rx, ry, dw * 0.17);
+        g.addColorStop(0, `rgba(255, 225, 220, ${0.85 * redOn})`);
+        g.addColorStop(0.06, `rgba(255, 58, 48, ${0.65 * redOn})`);
+        g.addColorStop(0.26, `rgba(210, 32, 32, ${0.20 * redOn})`);
         g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(rx, ry, dw * 0.16, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(rx, ry, dw * 0.17, 0, Math.PI * 2); ctx.fill();
 
-        // Wet puddle red reflection underneath UAZ
-        const px = tx(0.48), py = ty(0.87);
-        const pg = ctx.createRadialGradient(px, py, 3, px, py, dw * 0.15);
-        pg.addColorStop(0, `rgba(239, 68, 68, ${0.24 * redOn})`);
-        pg.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = pg;
-        ctx.beginPath(); ctx.ellipse(px, py, dw * 0.15, dh * 0.055, 0, 0, Math.PI * 2); ctx.fill();
+        // Subtle anamorphic cinema lens streak
+        const fg = ctx.createLinearGradient(rx - dw * 0.09, ry, rx + dw * 0.09, ry);
+        fg.addColorStop(0, 'rgba(255,50,50,0)');
+        fg.addColorStop(0.5, `rgba(255,120,110,${0.38 * redOn})`);
+        fg.addColorStop(1, 'rgba(255,50,50,0)');
+        ctx.fillStyle = fg;
+        ctx.fillRect(rx - dw * 0.09, ry - 1.5, dw * 0.18, 3);
+
+        // Bounce light onto wet UAZ hood & puddle
+        const hg = ctx.createRadialGradient(tx(0.61), ty(0.61), 2, tx(0.61), ty(0.61), dw * 0.08);
+        hg.addColorStop(0, `rgba(255, 70, 60, ${0.18 * redOn})`); hg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(tx(0.61), ty(0.61), dw * 0.08, dh * 0.03, 0.1, 0, Math.PI * 2); ctx.fill();
+
+        const pg = ctx.createRadialGradient(tx(0.49), ty(0.87), 3, tx(0.49), ty(0.87), dw * 0.16);
+        pg.addColorStop(0, `rgba(239, 68, 68, ${0.22 * redOn})`); pg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(tx(0.49), ty(0.87), dw * 0.16, dh * 0.055, 0, 0, Math.PI * 2); ctx.fill();
       }
       if (blueOn > 0.2) {
-        const g = ctx.createRadialGradient(bx, by, 2, bx, by, dw * 0.17);
-        g.addColorStop(0, `rgba(70, 165, 255, ${0.76 * blueOn})`);
-        g.addColorStop(0.28, `rgba(37, 99, 235, ${0.26 * blueOn})`);
+        const g = ctx.createRadialGradient(bx, by, 0, bx, by, dw * 0.18);
+        g.addColorStop(0, `rgba(225, 242, 255, ${0.88 * blueOn})`);
+        g.addColorStop(0.06, `rgba(60, 155, 255, ${0.68 * blueOn})`);
+        g.addColorStop(0.28, `rgba(30, 95, 230, ${0.22 * blueOn})`);
         g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(bx, by, dw * 0.17, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(bx, by, dw * 0.18, 0, Math.PI * 2); ctx.fill();
 
-        // Wet puddle blue reflection underneath UAZ
-        const px = tx(0.58), py = ty(0.88);
-        const pg = ctx.createRadialGradient(px, py, 3, px, py, dw * 0.15);
-        pg.addColorStop(0, `rgba(59, 130, 246, ${0.26 * blueOn})`);
-        pg.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = pg;
-        ctx.beginPath(); ctx.ellipse(px, py, dw * 0.15, dh * 0.055, 0, 0, Math.PI * 2); ctx.fill();
+        const fg = ctx.createLinearGradient(bx - dw * 0.095, by, bx + dw * 0.095, by);
+        fg.addColorStop(0, 'rgba(60,155,255,0)');
+        fg.addColorStop(0.5, `rgba(130,205,255,${0.42 * blueOn})`);
+        fg.addColorStop(1, 'rgba(60,155,255,0)');
+        ctx.fillStyle = fg;
+        ctx.fillRect(bx - dw * 0.095, by - 1.5, dw * 0.19, 3);
+
+        // Bounce light onto wet brick wall & puddle
+        const wg = ctx.createRadialGradient(tx(0.56), ty(0.42), 4, tx(0.56), ty(0.42), dw * 0.11);
+        wg.addColorStop(0, `rgba(60, 150, 255, ${0.14 * blueOn})`); wg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = wg; ctx.beginPath(); ctx.arc(tx(0.56), ty(0.42), dw * 0.11, 0, Math.PI * 2); ctx.fill();
+
+        const pg = ctx.createRadialGradient(tx(0.58), ty(0.88), 3, tx(0.58), ty(0.88), dw * 0.16);
+        pg.addColorStop(0, `rgba(59, 130, 246, ${0.25 * blueOn})`); pg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(tx(0.58), ty(0.88), dw * 0.16, dh * 0.055, 0, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
