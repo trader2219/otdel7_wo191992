@@ -11,12 +11,12 @@ window.OtdelScene = (() => {
   function getSurfaceHitY(nx, layer) {
     if (layer === 0) return 0.82 + (nx * 0.06);
     if (layer === 2) return 0.98;
-    if (nx >= 0.575 && nx <= 0.865) {
-      const t = (nx - 0.575) / (0.865 - 0.575);
-      if (Math.random() < 0.65) return { y: 0.312 - t * 0.125, type: 'metal' };
+    if (nx >= 0.595 && nx <= 0.855) {
+      const t = (nx - 0.595) / (0.855 - 0.595);
+      if (Math.random() < 0.60) return { y: 0.305 - t * 0.118, type: 'metal' };
     }
-    if (nx >= 0.405 && nx <= 0.590) return { y: 0.494 + (nx - 0.405) * 0.04, type: 'metal' };
-    if (nx >= 0.590 && nx <= 0.678) return { y: 0.598 + (nx - 0.590) * 0.18, type: 'metal' };
+    if (nx >= 0.434 && nx <= 0.580) return { y: 0.496 + (nx - 0.434) * 0.035, type: 'metal' };
+    if (nx >= 0.602 && nx <= 0.668) return { y: 0.606 + (nx - 0.602) * 0.16, type: 'metal' };
     if (nx >= 0.36 && nx <= 0.79) return { y: 0.83 + Math.random() * 0.13, type: 'puddle' };
     return { y: 0.78 + Math.random() * 0.18, type: 'ground' };
   }
@@ -240,12 +240,12 @@ window.OtdelScene = (() => {
         ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
       }
 
-      ctx.fillStyle = 'rgba(215, 238, 255, 0.65)';
+      ctx.fillStyle = 'rgba(200, 224, 245, 0.34)';
       for (let i = splashes.length - 1; i >= 0; i--) {
-        const s = splashes[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 170 * dt; s.life -= dt;
+        const s = splashes[i]; s.x += s.vx * 0.65 * dt; s.y += s.vy * 0.65 * dt; s.vy += 155 * dt; s.life -= dt;
         if (s.life <= 0) { splashes.splice(i, 1); continue; }
-        ctx.globalAlpha = Math.max(0, s.life / s.max);
-        ctx.beginPath(); ctx.arc(s.x, s.y, 1.35, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = Math.max(0, (s.life / s.max) * 0.65);
+        ctx.beginPath(); ctx.arc(s.x, s.y, 0.85, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
 

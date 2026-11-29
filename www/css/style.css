@@ -84,7 +84,7 @@ body.sub-open .vignette {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: max(20px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(30px, env(safe-area-inset-left));
+  padding: max(20px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(54px, calc(env(safe-area-inset-left) + 34px));
   pointer-events: none;
   transition: opacity 0.26s ease, transform 0.26s ease;
 }
@@ -155,12 +155,12 @@ body.sub-open .menu-screen {
   transition: width 0.18s ease, margin-right 0.18s ease;
 }
 
-.menu-link:hover, .menu-link:active, .menu-link.primary-focus {
+.menu-link.primary-focus {
   color: #ffffff;
   text-shadow: 0 0 18px rgba(255, 255, 255, 0.28), 0 2px 12px rgba(0, 0, 0, 0.95);
 }
 
-.menu-link:hover::before, .menu-link:active::before, .menu-link.primary-focus::before {
+.menu-link.primary-focus::before {
   width: 15px;
   margin-right: 9px;
 }
@@ -181,7 +181,7 @@ body.sub-open .menu-screen {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: max(20px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(30px, env(safe-area-inset-left));
+  padding: max(20px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(54px, calc(env(safe-area-inset-left) + 34px));
   opacity: 0;
   pointer-events: none;
   transform: translateX(14px);

@@ -2,11 +2,13 @@ window.OtdelUI = (() => {
   const sub = document.getElementById('subScreen');
   const toastEl = document.getElementById('toast');
   let toastT = null;
+
   function saveSettings() {
     try {
       const c = window.OtdelScene.cfg;
       localStorage.setItem('otdel7_settings', JSON.stringify({
-        vol: window.OtdelAudio.getVolume(),
+        musicVol: window.OtdelAudio.getMusicVol(),
+        rainVol: window.OtdelAudio.getRainVol(),
         rainLevel: c.rainLevel,
         sirens: c.sirens,
         headlights: c.headlights,
@@ -21,14 +23,14 @@ window.OtdelUI = (() => {
       if (!raw) return;
       const d = JSON.parse(raw);
       const c = window.OtdelScene.cfg;
-      if (typeof d.vol === 'number') window.OtdelAudio.setVolume(d.vol);
+      if (typeof d.musicVol === 'number') window.OtdelAudio.setMusicVol(d.musicVol);
+      if (typeof d.rainVol === 'number') window.OtdelAudio.setRainVol(d.rainVol);
       if (typeof d.rainLevel === 'number') { c.rainLevel = d.rainLevel; window.OtdelAudio.setRainLevel(d.rainLevel); }
       if (typeof d.sirens === 'boolean') c.sirens = d.sirens;
       if (typeof d.headlights === 'boolean') c.headlights = d.headlights;
       if (typeof d.lightning === 'boolean') c.lightning = d.lightning;
     } catch (e) {}
   }
-
 
   function toast(msg) {
     toastEl.textContent = msg; toastEl.classList.add('show');
@@ -94,7 +96,7 @@ window.OtdelUI = (() => {
       const cycleRain = (dir) => {
         const l = (window.OtdelScene.cfg.rainLevel + dir + 3) % 3;
         window.OtdelScene.cfg.rainLevel = l; window.OtdelAudio.setRainLevel(l);
-        openSub('sandbox');
+        saveSettings(); openSub('sandbox');
       };
       sub.querySelector('#sbRainPrev').addEventListener('click', () => cycleRain(-1));
       sub.querySelector('#sbRainNext').addEventListener('click', () => cycleRain(1));
@@ -123,21 +125,30 @@ window.OtdelUI = (() => {
       `;
     } else if (kind === 'settings') {
       const c = window.OtdelScene.cfg;
-      const volPct = Math.round((window.OtdelAudio.getVolume() / 8) * 100);
+      const mPct = Math.round((window.OtdelAudio.getMusicVol() / 8) * 100);
+      const rPct = Math.round((window.OtdelAudio.getRainVol() / 8) * 100);
       const rainNames = ['Нет', 'Морось', 'Ливень'];
       sub.innerHTML = `
         <div class="sub-head">Настройки</div>
         <div class="sub-body">
           <div class="opt-row">
-            <span class="opt-label">Громкость</span>
+            <span class="opt-label">Музыка</span>
             <div class="opt-stepper">
-              <button class="step-arrow" id="vDown">◀</button>
-              <span class="step-val">${volPct}%</span>
-              <button class="step-arrow" id="vUp">▶</button>
+              <button class="step-arrow" id="mDown">◀</button>
+              <span class="step-val">${mPct}%</span>
+              <button class="step-arrow" id="mUp">▶</button>
             </div>
           </div>
           <div class="opt-row">
-            <span class="opt-label">Дождь</span>
+            <span class="opt-label">Звук дождя</span>
+            <div class="opt-stepper">
+              <button class="step-arrow" id="rvDown">◀</button>
+              <span class="step-val">${rPct}%</span>
+              <button class="step-arrow" id="rvUp">▶</button>
+            </div>
+          </div>
+          <div class="opt-row">
+            <span class="opt-label">Погода</span>
             <div class="opt-stepper">
               <button class="step-arrow" id="rDown">◀</button>
               <span class="step-val">${rainNames[c.rainLevel]}</span>
@@ -171,8 +182,10 @@ window.OtdelUI = (() => {
         </div>
         <button class="back-btn" id="backBtn">← Назад</button>
       `;
-      sub.querySelector('#vDown').addEventListener('click', () => { window.OtdelAudio.setVolume(window.OtdelAudio.getVolume() - 1); saveSettings(); openSub('settings'); });
-      sub.querySelector('#vUp').addEventListener('click', () => { window.OtdelAudio.setVolume(window.OtdelAudio.getVolume() + 1); saveSettings(); openSub('settings'); });
+      sub.querySelector('#mDown').addEventListener('click', () => { window.OtdelAudio.setMusicVol(window.OtdelAudio.getMusicVol() - 1); saveSettings(); openSub('settings'); });
+      sub.querySelector('#mUp').addEventListener('click', () => { window.OtdelAudio.setMusicVol(window.OtdelAudio.getMusicVol() + 1); saveSettings(); openSub('settings'); });
+      sub.querySelector('#rvDown').addEventListener('click', () => { window.OtdelAudio.setRainVol(window.OtdelAudio.getRainVol() - 1); saveSettings(); openSub('settings'); });
+      sub.querySelector('#rvUp').addEventListener('click', () => { window.OtdelAudio.setRainVol(window.OtdelAudio.getRainVol() + 1); saveSettings(); openSub('settings'); });
       sub.querySelector('#rDown').addEventListener('click', () => { const l = (c.rainLevel + 2) % 3; c.rainLevel = l; window.OtdelAudio.setRainLevel(l); saveSettings(); openSub('settings'); });
       sub.querySelector('#rUp').addEventListener('click', () => { const l = (c.rainLevel + 1) % 3; c.rainLevel = l; window.OtdelAudio.setRainLevel(l); saveSettings(); openSub('settings'); });
       const togS = () => { c.sirens = !c.sirens; saveSettings(); openSub('settings'); };
@@ -189,18 +202,22 @@ window.OtdelUI = (() => {
   return {
     init() {
       loadSettings();
-      const firstTap = () => {
-        window.OtdelAudio.enable();
+      window.OtdelAudio.enable();
+      syncAudio();
+
+      const unlock = () => {
+        if (window.OtdelAudio.isActive()) window.OtdelAudio.enable();
         syncAudio();
       };
-      window.addEventListener('pointerdown', firstTap, { once: true });
+      window.addEventListener('pointerdown', unlock, { once: true });
 
-      document.querySelectorAll('.menu-link[data-sub]').forEach((b) => {
-        b.addEventListener('click', () => {
-          document.querySelectorAll('.menu-link').forEach((x) => x.classList.remove('primary-focus'));
+      const links = document.querySelectorAll('.menu-link[data-sub]');
+      links.forEach((b) => {
+        b.addEventListener('pointerdown', () => {
+          links.forEach((x) => x.classList.remove('primary-focus'));
           b.classList.add('primary-focus');
-          openSub(b.dataset.sub);
         });
+        b.addEventListener('click', () => openSub(b.dataset.sub));
       });
 
       document.getElementById('audioBtn').addEventListener('click', (e) => {
