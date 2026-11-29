@@ -1,0 +1,8 @@
+{
+  "appId": "com.otdel7.precinct7",
+  "appName": "Отдел №7",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#090c10"
+  }
+}
