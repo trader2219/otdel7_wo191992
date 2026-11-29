@@ -1,17 +1,87 @@
 window.OtdelScene = (() => {
   const cfg = { rainLevel: 2, sirens: true, lightning: true };
   let canvas, ctx, W = 0, H = 0;
+
   const bg = new Image();
   let bgReady = false;
   bg.onload = () => { bgReady = true; };
   bg.src = './assets/menu_bg.jpg';
 
-  const drops = Array.from({ length: 230 }, (_, i) => {
-    const l = i < 105 ? 0 : i < 180 ? 1 : 2;
-    return { x: Math.random() * 1.3 - 0.15, y: Math.random(), l, len: l === 0 ? 10 : l === 1 ? 18 : 26, spd: l === 0 ? 0.55 : l === 1 ? 0.92 : 1.32, a: l === 0 ? 0.14 : l === 1 ? 0.24 : 0.4 };
-  });
+  // Physical collision surfaces in normalized image coordinates (matched to menu_bg.jpg!)
+  // Each raindrop in mid-layer checks if it hits the UAZ roof, hood, porch awning, or ground puddles!
+  function getSurfaceHitY(nx, layer) {
+    if (layer === 0) return 0.82 + (nx * 0.06); // far forest ground
+    if (layer === 2) return 0.98; // close foreground ground
+    // Mid-scene physical surfaces:
+    // 1. Corrugated porch awning (sloped)
+    if (nx >= 0.575 && nx <= 0.865) {
+      const t = (nx - 0.575) / (0.865 - 0.575);
+      const awningY = 0.312 - t * 0.125;
+      if (Math.random() < 0.65) return { y: awningY, type: 'metal' };
+    }
+    // 2. UAZ 'Bobik' roof
+    if (nx >= 0.405 && nx <= 0.590) {
+      return { y: 0.494 + (nx - 0.405) * 0.04, type: 'metal' };
+    }
+    // 3. UAZ 'Bobik' hood
+    if (nx >= 0.590 && nx <= 0.678) {
+      return { y: 0.598 + (nx - 0.590) * 0.18, type: 'metal' };
+    }
+    // 4. Wet asphalt & puddles
+    return { y: 0.77 + Math.random() * 0.20, type: 'puddle' };
+  }
+
+  function spawnDrop(layer, randomY = false) {
+    const nx = Math.random() * 1.25 - 0.10;
+    const hit = getSurfaceHitY(nx, layer);
+    const targetY = typeof hit === 'number' ? hit : hit.y;
+    const hitType = typeof hit === 'number' ? 'ground' : hit.type;
+    return {
+      nx,
+      ny: randomY ? Math.random() * targetY : -0.05 - Math.random() * 0.25,
+      targetY,
+      hitType,
+      layer,
+      spd: layer === 0 ? (0.48 + Math.random() * 0.15) : layer === 1 ? (0.86 + Math.random() * 0.24) : (1.35 + Math.random() * 0.35),
+      len: layer === 0 ? 0.014 : layer === 1 ? 0.028 : 0.048
+    };
+  }
+
+  const drops = [];
+  for (let i = 0; i < 110; i++) drops.push(spawnDrop(0, true));
+  for (let i = 0; i < 145; i++) drops.push(spawnDrop(1, true));
+  for (let i = 0; i < 40; i++) drops.push(spawnDrop(2, true));
+
+  // Micro-splashes bouncing off UAZ roof, hood & porch metal!
   const splashes = [];
-  const win = { on: false, a: 0, timer: 2.5, lgt: 0, nextL: 8.5 };
+  // Concentric water ripples on wet puddles
+  const ripples = [];
+  // Heavy drops dripping off the rusted porch awning edge
+  const awningDrips = Array.from({ length: 10 }, () => ({
+    t: Math.random(),
+    nx: 0.58 + Math.random() * 0.21,
+    ny: 0,
+    vy: 0,
+    falling: false,
+    wait: Math.random() * 2.5
+  }));
+
+  // Drifting forest mist
+  const mist = Array.from({ length: 6 }, (_, i) => ({
+    x: (i / 6) * 1.2 - 0.1,
+    y: 0.52 + (i % 3) * 0.08,
+    r: 0.16 + (i % 3) * 0.05,
+    spd: 0.007 + (i % 3) * 0.003,
+    a: 0.05 + (i % 2) * 0.025
+  }));
+
+  const lightState = {
+    rightWinOn: true,
+    rightWinA: 1,
+    nextWinToggle: 4.0,
+    lightning: 0,
+    nextLightning: 9.0
+  };
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -25,94 +95,252 @@ window.OtdelScene = (() => {
   function tick(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    ctx.fillStyle = '#090c10';
+    ctx.fillStyle = '#070a0f';
     ctx.fillRect(0, 0, W, H);
 
-    const ia = 1280 / 720, va = W / H;
-    let dw, dh;
-    if (va > ia) { dw = W; dh = W / ia; } else { dh = H; dw = H * ia; }
-    const ox = (W - dw) / 2, oy = (H - dh) / 2;
-    const tx = (n) => ox + n * dw, ty = (n) => oy + n * dh;
+    // Subtle living handheld camera breath (removes static-picture feel)
+    const camDriftX = Math.sin(now * 0.00045) * 6;
+    const camDriftY = Math.cos(now * 0.00032) * 3.5;
 
+    const ia = 1376 / 768;
+    const pad = 16;
+    const vw = W + pad * 2, vh = H + pad * 2;
+    let dw, dh;
+    if (vw / vh > ia) { dw = vw; dh = vw / ia; } else { dh = vh; dw = vh * ia; }
+    const ox = (W - dw) / 2 + camDriftX;
+    const oy = (H - dh) / 2 + camDriftY;
+    const tx = (n) => ox + n * dw;
+    const ty = (n) => oy + n * dh;
+
+    // 1. Crisp 4K-style Outpost & UAZ Background
     if (bgReady) ctx.drawImage(bg, ox, oy, dw, dh);
 
-    // Outpost window light switching
-    win.timer -= dt;
-    if (win.timer <= 0) { win.on = !win.on; win.timer = 4 + Math.random() * 5.5; }
-    win.a += ((win.on ? 1 : 0) - win.a) * Math.min(1, dt * 6);
-    if (win.a > 0.02) {
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      const wx = tx(0.583), wy = ty(0.568);
-      ctx.fillStyle = `rgba(255,190,92,${0.42 * win.a})`;
-      ctx.fillRect(wx - dw * 0.015, wy - dh * 0.044, dw * 0.03, dh * 0.088);
-      const g = ctx.createRadialGradient(wx, wy, 3, wx, wy, dw * 0.08);
-      g.addColorStop(0, `rgba(255,185,80,${0.34 * win.a})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(wx, wy, dw * 0.08, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+    // 2. Dynamic Right Window Light (clicks ON / OFF like someone inside)
+    lightState.nextWinToggle -= dt;
+    if (lightState.nextWinToggle <= 0) {
+      lightState.rightWinOn = !lightState.rightWinOn;
+      lightState.nextWinToggle = 4.5 + Math.random() * 6.5;
+    }
+    lightState.rightWinA += ((lightState.rightWinOn ? 1 : 0) - lightState.rightWinA) * Math.min(1, dt * 8);
+    if (lightState.rightWinA < 0.98) {
+      // Dim right window when turned off
+      ctx.fillStyle = `rgba(6, 10, 16, ${0.72 * (1 - lightState.rightWinA)})`;
+      ctx.fillRect(tx(0.928), ty(0.34), dw * 0.052, dh * 0.22);
     }
 
-    // UAZ Sirens + puddle reflections
+    // 3. Porch Bulb Breathing Glow & Volumetric Cone
+    const bulbX = tx(0.724), bulbY = ty(0.334);
+    const flicker = 0.90 + Math.sin(now * 0.008) * 0.05 + (Math.sin(now * 0.047) > 0.97 ? -0.16 : 0);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const bglow = ctx.createRadialGradient(bulbX, bulbY, 2, bulbX, bulbY, dw * 0.11);
+    bglow.addColorStop(0, `rgba(255, 215, 130, ${0.38 * flicker})`);
+    bglow.addColorStop(0.4, `rgba(245, 160, 45, ${0.14 * flicker})`);
+    bglow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = bglow;
+    ctx.beginPath(); ctx.arc(bulbX, bulbY, dw * 0.11, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 4. UAZ 'Bobik' Flashing Red & Blue Sirens + Realistic Puddle Reflections
+    let redOn = 0, blueOn = 0;
     if (cfg.sirens) {
-      const cyc = (now % 900) / 900;
-      const rI = (cyc < 0.14 || (cyc > 0.22 && cyc < 0.36)) ? 1 : 0.12;
-      const bI = ((cyc > 0.50 && cyc < 0.64) || (cyc > 0.72 && cyc < 0.86)) ? 1 : 0.12;
-      const rx = tx(0.806), ry = ty(0.576), bx = tx(0.834), by = ty(0.578);
+      const cyc = (now % 920) / 920;
+      redOn = (cyc < 0.13 || (cyc > 0.21 && cyc < 0.34)) ? 1 : 0.08;
+      blueOn = ((cyc > 0.50 && cyc < 0.63) || (cyc > 0.71 && cyc < 0.84)) ? 1 : 0.08;
+
+      const rx = tx(0.494), ry = ty(0.486);
+      const bx = tx(0.530), by = ty(0.489);
+
       ctx.save();
-      ctx.fillStyle = '#0f172a'; ctx.fillRect(rx - 8, ry - 4, (bx - rx) + 16, 7);
-      ctx.fillStyle = rI > 0.5 ? '#ff3b3b' : '#5c1414'; ctx.fillRect(rx - 6, ry - 3, (bx - rx) * 0.48, 5);
-      ctx.fillStyle = bI > 0.5 ? '#3b9eff' : '#12295c'; ctx.fillRect(bx - (bx - rx) * 0.42, by - 3, (bx - rx) * 0.48, 5);
+      // Compact rooftop lightbar housing
+      ctx.fillStyle = '#0e131b';
+      ctx.fillRect(rx - 9, ry - 4, (bx - rx) + 18, 7);
+      ctx.fillStyle = redOn > 0.5 ? '#ff3b3b' : '#4a1212';
+      ctx.fillRect(rx - 7, ry - 3, (bx - rx) * 0.48, 5);
+      ctx.fillStyle = blueOn > 0.5 ? '#3b9eff' : '#10244a';
+      ctx.fillRect(bx - (bx - rx) * 0.40, by - 3, (bx - rx) * 0.48, 5);
+
       ctx.globalCompositeOperation = 'lighter';
-      if (rI > 0.2) {
-        const g = ctx.createRadialGradient(rx, ry, 2, rx, ry, dw * 0.14);
-        g.addColorStop(0, `rgba(255,65,65,${0.7 * rI})`); g.addColorStop(0.3, `rgba(239,68,68,${0.25 * rI})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(rx, ry, dw * 0.14, 0, Math.PI * 2); ctx.fill();
+      if (redOn > 0.2) {
+        const g = ctx.createRadialGradient(rx, ry, 2, rx, ry, dw * 0.16);
+        g.addColorStop(0, `rgba(255, 60, 60, ${0.72 * redOn})`);
+        g.addColorStop(0.28, `rgba(220, 38, 38, ${0.24 * redOn})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(rx, ry, dw * 0.16, 0, Math.PI * 2); ctx.fill();
+
+        // Wet puddle red reflection underneath UAZ
+        const px = tx(0.48), py = ty(0.87);
+        const pg = ctx.createRadialGradient(px, py, 3, px, py, dw * 0.15);
+        pg.addColorStop(0, `rgba(239, 68, 68, ${0.24 * redOn})`);
+        pg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = pg;
+        ctx.beginPath(); ctx.ellipse(px, py, dw * 0.15, dh * 0.055, 0, 0, Math.PI * 2); ctx.fill();
       }
-      if (bI > 0.2) {
-        const g = ctx.createRadialGradient(bx, by, 2, bx, by, dw * 0.15);
-        g.addColorStop(0, `rgba(75,165,255,${0.72 * bI})`); g.addColorStop(0.3, `rgba(59,130,246,${0.26 * bI})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, dw * 0.15, 0, Math.PI * 2); ctx.fill();
+      if (blueOn > 0.2) {
+        const g = ctx.createRadialGradient(bx, by, 2, bx, by, dw * 0.17);
+        g.addColorStop(0, `rgba(70, 165, 255, ${0.76 * blueOn})`);
+        g.addColorStop(0.28, `rgba(37, 99, 235, ${0.26 * blueOn})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(bx, by, dw * 0.17, 0, Math.PI * 2); ctx.fill();
+
+        // Wet puddle blue reflection underneath UAZ
+        const px = tx(0.58), py = ty(0.88);
+        const pg = ctx.createRadialGradient(px, py, 3, px, py, dw * 0.15);
+        pg.addColorStop(0, `rgba(59, 130, 246, ${0.26 * blueOn})`);
+        pg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = pg;
+        ctx.beginPath(); ctx.ellipse(px, py, dw * 0.15, dh * 0.055, 0, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
 
-    // Lightning
+    // 5. Drifting Forest Mist
+    ctx.save();
+    for (const m of mist) {
+      m.x += m.spd * dt;
+      if (m.x > 1.2) m.x = -0.25;
+      const mx = tx(m.x), my = ty(m.y), mr = m.r * dw;
+      const g = ctx.createRadialGradient(mx, my, 4, mx, my, mr);
+      g.addColorStop(0, `rgba(155, 185, 215, ${m.a})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(mx, my, mr * 1.5, mr * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // 6. Distant Lightning
     if (cfg.lightning && cfg.rainLevel > 0) {
-      win.nextL -= dt;
-      if (win.nextL <= 0) {
-        win.lgt = 0.52; win.nextL = 9 + Math.random() * 14;
-        setTimeout(() => window.OtdelAudio.thunder(), 360);
+      lightState.nextLightning -= dt;
+      if (lightState.nextLightning <= 0) {
+        lightState.lightning = 0.48;
+        lightState.nextLightning = 10 + Math.random() * 14;
+        setTimeout(() => { lightState.lightning = Math.max(lightState.lightning, 0.3); }, 130);
+        setTimeout(() => window.OtdelAudio.thunder(), 420);
       }
-      if (win.lgt > 0.01) {
-        ctx.fillStyle = `rgba(190,220,255,${win.lgt})`;
-        ctx.fillRect(0, 0, W, H * 0.55);
-        win.lgt *= Math.pow(0.03, dt);
+      if (lightState.lightning > 0.01) {
+        ctx.fillStyle = `rgba(195, 222, 255, ${lightState.lightning})`;
+        ctx.fillRect(0, 0, W, H * 0.58);
+        lightState.lightning *= Math.pow(0.025, dt);
       }
     }
 
-    // Rain
+    // 7. Physical 3D-Perspective Rain + Roof/Hood Splashes + Puddle Ripples + Awning Drips
     if (cfg.rainLevel > 0) {
-      const cnt = cfg.rainLevel === 2 ? drops.length : Math.floor(drops.length * 0.42);
+      const wind = -0.11;
+      const ratio = cfg.rainLevel === 2 ? 1.0 : 0.42;
+      const activeCount = Math.floor(drops.length * ratio);
       ctx.lineCap = 'round';
-      for (let i = 0; i < cnt; i++) {
+
+      for (let i = 0; i < activeCount; i++) {
         const d = drops[i];
-        d.y += d.spd * dt; d.x -= d.spd * 0.14 * dt;
-        if (d.y > 1.05) {
-          d.y = -0.05; d.x = Math.random() * 1.3 - 0.1;
-          if (d.l === 2 && Math.random() < 0.34 && splashes.length < 32) {
-            splashes.push({ x: (0.28 + Math.random() * 0.68) * W, y: (0.74 + Math.random() * 0.22) * H, r: 1, life: 1 });
+        d.ny += d.spd * dt;
+        d.nx += wind * d.spd * dt;
+
+        // Check surface impact!
+        if (d.ny >= d.targetY) {
+          const hitX = tx(d.nx), hitY = ty(d.targetY);
+          if (d.hitType === 'metal' && splashes.length < 70) {
+            // 2-3 micro-droplets bouncing off the UAZ roof, hood, or tin awning!
+            for (let k = 0; k < 2; k++) {
+              splashes.push({
+                x: hitX, y: hitY,
+                vx: (Math.random() - 0.5) * 42,
+                vy: -22 - Math.random() * 34,
+                life: 0.24 + Math.random() * 0.14,
+                max: 0.36
+              });
+            }
+          } else if (d.hitType === 'puddle' && ripples.length < 42) {
+            ripples.push({
+              x: hitX, y: hitY,
+              r: 1.5, maxR: 7 + Math.random() * 11,
+              life: 1.0,
+              tint: (d.nx > 0.42 && d.nx < 0.66 && cfg.sirens)
+                ? (redOn > 0.5 ? 'rgba(255,150,150,' : blueOn > 0.5 ? 'rgba(140,195,255,' : 'rgba(186,224,255,')
+                : (d.nx > 0.65 ? 'rgba(255,215,155,' : 'rgba(186,224,255,')
+            });
+          }
+          // Respawn raindrop
+          drops[i] = spawnDrop(d.layer, false);
+          continue;
+        }
+
+        // Dynamic light illumination on raindrop!
+        const sx = tx(d.nx), sy = ty(d.ny);
+        const ex = tx(d.nx + wind * d.len), ey = ty(d.ny + d.len);
+        let col = d.layer === 0 ? 'rgba(175, 205, 235, 0.14)' : d.layer === 1 ? 'rgba(195, 224, 250, 0.28)' : 'rgba(210, 235, 255, 0.38)';
+
+        // Raindrops passing near porch lamp or overhead streetlight catch warm golden glow!
+        if (d.layer === 1) {
+          const distBulb = Math.hypot(d.nx - 0.72, d.ny - 0.35);
+          const distStreet = Math.hypot(d.nx - 0.67, d.ny - 0.12);
+          if (distBulb < 0.13 || distStreet < 0.16) {
+            col = 'rgba(255, 222, 160, 0.44)';
+          } else if (cfg.sirens && Math.hypot(d.nx - 0.51, d.ny - 0.49) < 0.14) {
+            if (redOn > 0.5) col = 'rgba(255, 130, 130, 0.48)';
+            else if (blueOn > 0.5) col = 'rgba(130, 195, 255, 0.48)';
           }
         }
-        ctx.strokeStyle = `rgba(186,224,255,${d.a})`;
-        ctx.lineWidth = d.l === 2 ? 1.5 : 1;
-        ctx.beginPath(); ctx.moveTo(d.x * W, d.y * H); ctx.lineTo(d.x * W - d.len * 0.16, d.y * H + d.len); ctx.stroke();
+
+        ctx.strokeStyle = col;
+        ctx.lineWidth = d.layer === 2 ? 1.5 : d.layer === 1 ? 1.15 : 0.85;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
       }
+
+      // Update & draw bouncing roof/hood splash droplets
+      ctx.fillStyle = 'rgba(215, 238, 255, 0.65)';
       for (let i = splashes.length - 1; i >= 0; i--) {
-        const s = splashes[i]; s.r += dt * 28; s.life -= dt * 2.6;
+        const s = splashes[i];
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.vy += 170 * dt; // gravity
+        s.life -= dt;
         if (s.life <= 0) { splashes.splice(i, 1); continue; }
-        ctx.strokeStyle = `rgba(186,230,253,${s.life * 0.35})`; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.ellipse(s.x, s.y, s.r, s.r * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = Math.max(0, s.life / s.max);
+        ctx.beginPath(); ctx.arc(s.x, s.y, 1.35, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Update & draw perspective puddle ripples
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const r = ripples[i];
+        r.r += dt * 24;
+        r.life -= dt * 2.2;
+        if (r.life <= 0 || r.r > r.maxR) { ripples.splice(i, 1); continue; }
+        ctx.strokeStyle = `${r.tint}${(r.life * 0.42).toFixed(2)})`;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.ellipse(r.x, r.y, r.r, r.r * 0.28, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Heavy drops dripping off the corrugated porch awning edge
+      ctx.fillStyle = 'rgba(255, 224, 170, 0.55)';
+      for (const dr of awningDrips) {
+        if (!dr.falling) {
+          dr.wait -= dt;
+          if (dr.wait <= 0) {
+            dr.falling = true;
+            dr.nx = 0.58 + Math.random() * 0.20;
+            const frac = (dr.nx - 0.575) / (0.865 - 0.575);
+            dr.ny = 0.312 - frac * 0.125;
+            dr.vy = 0.08;
+          }
+        } else {
+          dr.vy += 1.6 * dt;
+          dr.ny += dr.vy * dt;
+          const x = tx(dr.nx), y = ty(dr.ny);
+          ctx.beginPath(); ctx.ellipse(x, y, 1.4, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+          if (dr.ny > 0.72) {
+            dr.falling = false;
+            dr.wait = 0.4 + Math.random() * 2.0;
+          }
+        }
       }
     }
+
     requestAnimationFrame(tick);
   }
 
