@@ -6,9 +6,11 @@ window.OtdelGame = (() => {
   let rafId = null;
   let canvas, ctx, W = 0, H = 0;
 
-  // Assets (2.3K map + AI painted doors + overhead cell bars + Maks & Semyonych)
+  // Assets
   const mapImg = new Image();
   const sprMaksIdle = new Image();
+  const sprMaksStepL = new Image();
+  const sprMaksStepR = new Image();
   const sprMaksFlash = new Image();
   const sprSemDesk = new Image();
   const sprDoorWood = new Image();
@@ -21,6 +23,8 @@ window.OtdelGame = (() => {
     assetsLoaded = true;
     mapImg.src = './assets/ch1_map.jpg?v=11';
     sprMaksIdle.src = './assets/sprites/maks_walk.png?v=8';
+    sprMaksStepL.src = './assets/sprites/maks_step_l.png?v=10';
+    sprMaksStepR.src = './assets/sprites/maks_step_r.png?v=10';
     sprMaksFlash.src = './assets/sprites/maks_flash.png?v=8';
     sprSemDesk.src = './assets/sprites/semenych_desk.png?v=8';
     sprDoorWood.src = './assets/sprites/door_wood.png?v=14';
@@ -28,7 +32,7 @@ window.OtdelGame = (() => {
     sprCellBarsTop.src = './assets/sprites/cell_bars_top.png?v=14';
   }
 
-  // Pixel-verified structural walls on 2360x960 map (zero invisible protrusions!)
+  // Pixel-verified structural walls on 2360x960 map
   const WALLS = [
     { x: 1228, y: 0,   w: 1112, h: 30 },   // Top outer
     { x: 1228, y: 862, w: 1112, h: 36 },   // Bottom outer
@@ -36,14 +40,13 @@ window.OtdelGame = (() => {
     { x: 1228, y: 764, w: 32,   h: 134 },  // Left outer below front door
     { x: 2308, y: 0,   w: 32,   h: 898 },  // Right outer
 
-    // Interior dividing walls (exact black brick coordinates!)
-    { x: 1254, y: 472, w: 412, h: 102 },   // Duty <-> Reception left (ends x=1666)
-    { x: 1788, y: 472, w: 520, h: 36 },    // Upper <-> Lower right (starts x=1788)
-    { x: 1788, y: 508, w: 200, h: 68 },    // Brick face reception right (x=1788..1988)
-    { x: 1852, y: 28,  w: 34,  h: 364 },   // Duty <-> Cell above doorway (ends y=392)
-    { x: 1852, y: 464, w: 34,  h: 14 },    // Duty <-> Cell below doorway (starts y=464)
-    { x: 1988, y: 508, w: 34,  h: 176 },   // Reception <-> Utility above doorway (x=1988..2022, ends y=684)
-    { x: 1988, y: 778, w: 34,  h: 86 }     // Reception <-> Utility below doorway (starts y=778)
+    { x: 1254, y: 472, w: 412, h: 102 },   // Duty <-> Reception left
+    { x: 1788, y: 472, w: 520, h: 36 },    // Upper <-> Lower right
+    { x: 1788, y: 508, w: 200, h: 68 },    // Brick face reception right
+    { x: 1852, y: 28,  w: 34,  h: 364 },   // Duty <-> Cell above doorway
+    { x: 1852, y: 464, w: 34,  h: 14 },    // Duty <-> Cell below doorway
+    { x: 1988, y: 508, w: 34,  h: 176 },   // Reception <-> Utility above doorway
+    { x: 1988, y: 778, w: 34,  h: 86 }     // Reception <-> Utility below doorway
   ];
 
   // Solid props
@@ -51,13 +54,11 @@ window.OtdelGame = (() => {
     { x: 325, y: 662, w: 480, h: 232 },    // UAZ-469 police SUV
     { x: 1068, y: 575, w: 165, h: 22 },    // Porch railing
 
-    // Reception furniture
     { x: 1272, y: 576, w: 54, h: 64 },     // Coat rack
     { x: 1272, y: 814, w: 224, h: 44 },    // Waiting bench
     { x: 1624, y: 724, w: 24, h: 136 },    // Low wooden divider rail
     { x: 1748, y: 744, w: 174, h: 112 },   // Writing table + chair + bin
 
-    // Duty Office furniture
     { x: 1270, y: 66,  w: 156, h: 98 },    // Top-left shelf
     { x: 1630, y: 60,  w: 204, h: 114 },   // Filing cabinets
     { x: 1776, y: 194, w: 74, h: 142 },    // Side cabinet
@@ -65,13 +66,11 @@ window.OtdelGame = (() => {
     { x: 1430, y: 242, w: 226, h: 108 },   // Main Duty Desk
     { x: 1492, y: 178, w: 80, h: 64 },     // Semyonych chair
 
-    // Holding Cell room (lower jail bars left & right of sliding gate at x: 2008..2130)
-    { x: 1886, y: 274, w: 122, h: 64 },    // Bars left (1886..2008)
-    { x: 2130, y: 274, w: 178, h: 64 },    // Bars right (2130..2308)
+    { x: 1886, y: 274, w: 122, h: 64 },    // Bars left
+    { x: 2130, y: 274, w: 178, h: 64 },    // Bars right
     { x: 1966, y: 102, w: 224, h: 74 },    // Cell bench
     { x: 2190, y: 356, w: 94, h: 146 },    // Inspection table
 
-    // Utility room
     { x: 2056, y: 536, w: 72, h: 66 },     // Breaker box
     { x: 2180, y: 544, w: 92, h: 102 },    // Gear locker
     { x: 2130, y: 794, w: 128, h: 72 }     // Generator/unit
@@ -79,13 +78,13 @@ window.OtdelGame = (() => {
 
   const SOLIDS = [...WALLS, ...PROPS];
 
-  // Pixel-verified doors aligned strictly inside each brick jamb!
+  // Doors centered cleanly inside the dark brick wall thickness
   function makeDoors() {
     return [
-      { id: 'front',   name: 'Входная дверь',    x: 1244, y: 668, len: 96,  dir: 'v', swing: -1, open: false, anim: 0, kind: 'metal' },
-      { id: 'duty',    name: 'Дверь в дежурку',  x: 1666, y: 492, len: 122, dir: 'h', swing: -1, open: false, anim: 0, kind: 'wood' },
-      { id: 'cell',    name: 'Дверь в КПЗ',      x: 1869, y: 392, len: 72,  dir: 'v', swing: -1, open: false, anim: 0, kind: 'metal' },
-      { id: 'utility', name: 'Дверь в подсобку', x: 2005, y: 684, len: 94,  dir: 'v', swing: -1, open: false, anim: 0, kind: 'wood' },
+      { id: 'front',   name: 'Входная дверь',    x: 1244, y: 672, len: 92,  dir: 'v', swing: -1, open: false, anim: 0, kind: 'metal' },
+      { id: 'duty',    name: 'Дверь в дежурку',  x: 1666, y: 498, len: 122, dir: 'h', swing: -1, open: false, anim: 0, kind: 'wood' },
+      { id: 'cell',    name: 'Дверь в КПЗ',      x: 1869, y: 396, len: 70,  dir: 'v', swing: -1, open: false, anim: 0, kind: 'metal' },
+      { id: 'utility', name: 'Дверь в подсобку', x: 2005, y: 686, len: 92,  dir: 'v', swing: -1, open: false, anim: 0, kind: 'wood' },
       { id: 'bars',    name: 'Решётка камеры',   x: 2008, y: 322, len: 122, dir: 'h', slide: 1,  open: false, anim: 0, kind: 'bars' }
     ];
   }
@@ -96,11 +95,10 @@ window.OtdelGame = (() => {
   let interiorDark = 0.85;
   let exteriorDark = 0.0;
 
-  // Player with smooth velocity inertia + torso follow angle for fluid AAA feel!
   const player = {
     x: 920, y: 710, vx: 0, vy: 0,
-    r: 18, angle: 0, bodyAngle: 0,
-    speed: 222, walkPhase: 0, moveBlend: 0, lastStepIdx: 0,
+    r: 18, angle: 0,
+    speed: 220, walkDist: 0, spdNorm: 0, lastStepIdx: -1,
     flashlight: false, wetSteps: 8, indoors: false
   };
   const cam = { x: 920, y: 710, zoom: 0.65 };
@@ -295,7 +293,6 @@ window.OtdelGame = (() => {
     return cur + diff * Math.min(1, factor);
   }
 
-  // Render real AI-painted top-down doors (wood & riveted steel) with handles & soft shadow!
   function drawArtDoor(d) {
     ctx.save();
     ctx.translate(d.x, d.y);
@@ -303,13 +300,11 @@ window.OtdelGame = (() => {
     const openAngle = baseAngle + easeOutCubic(d.anim) * (Math.PI * 0.48) * d.swing;
     ctx.rotate(openAngle);
 
-    // Subtle floor drop shadow beneath leaf
     ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
     ctx.fillRect(2, 2, d.len - 2, 11);
 
     const img = d.kind === 'wood' ? sprDoorWood : sprDoorMetal;
     if (img.complete && img.naturalWidth) {
-      // Preserve natural aspect ratio (tall enough so curved Soviet handles stay crisp & un-squashed!)
       const dh = Math.max(24, d.len * (img.naturalHeight / img.naturalWidth) * 1.45);
       ctx.drawImage(img, -3, -dh / 2, d.len + 6, dh);
     } else {
@@ -319,99 +314,13 @@ window.OtdelGame = (() => {
     ctx.restore();
   }
 
-  // Smooth 60 FPS 3-Layer Maks with Inertia, Head-Lead / Torso-Follow & Natural Arm Arc
-  function drawMaks() {
-    const blend = player.moveBlend;
-    const swing = Math.sin(player.walkPhase) * blend;
-
-    ctx.save();
-    ctx.translate(player.x, player.y);
-
-    // Soft contact shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
-    ctx.beginPath();
-    ctx.ellipse(5, 7, 27, 24, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Lower body & limbs rotate with smooth torso follow angle
-    ctx.rotate(player.bodyAngle + Math.PI / 2);
-
-    // LAYER 1: Smooth alternating dark leather police boots stepping beneath shoulders
-    if (blend > 0.02) {
-      const leftFootY = -swing * 21;
-      const rightFootY = swing * 21;
-      for (const [fx, fy] of [[-12, leftFootY], [12, rightFootY]]) {
-        ctx.save();
-        ctx.translate(fx, fy);
-        ctx.fillStyle = '#181c22';
-        ctx.strokeStyle = '#090b0f';
-        ctx.lineWidth = 2.0;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 6.0, 10.2, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(130, 145, 165, 0.16)';
-        ctx.beginPath();
-        ctx.ellipse(0, -3.5, 3.0, 3.2, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-
-    // LAYER 2: Smooth elliptical swinging uniform forearms + hands (forward AND subtly back!)
-    if (!player.flashlight && blend > 0.02) {
-      const leftArmY = swing * 18;
-      const rightArmY = -swing * 18;
-      for (const [side, ay] of [[-1, leftArmY], [1, rightArmY]]) {
-        // Subtle inward arc as arm swings forward
-        const ax = side * (26 - Math.max(0, -ay) * 0.14);
-        if (Math.abs(ay) > 2.5) {
-          ctx.save();
-          ctx.translate(ax, ay);
-          ctx.fillStyle = '#202733';
-          ctx.strokeStyle = '#0c0f14';
-          ctx.lineWidth = 2.0;
-          ctx.beginPath();
-          ctx.ellipse(0, ay < 0 ? 5 : -4, 6.0, 10.0, side * ay * 0.008, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#b98d70';
-          ctx.beginPath();
-          ctx.ellipse(0, ay < 0 ? -5 : 5, 4.6, 5.4, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-    }
-
-    // LAYER 3: Upper torso & cap slightly leading toward lookAngle + silky step twist
-    let headLead = player.angle - player.bodyAngle;
-    while (headLead > Math.PI) headLead -= Math.PI * 2;
-    while (headLead < -Math.PI) headLead += Math.PI * 2;
-    const clampedLead = Math.max(-0.18, Math.min(0.18, headLead * 0.65));
-
-    const twist = player.flashlight ? (swing * 0.028) : (swing * 0.062);
-    const bobScale = 1 + Math.abs(swing) * 0.018;
-    ctx.rotate(clampedLead + twist);
-    ctx.scale(bobScale, bobScale);
-
-    const sz = 104;
-    const spr = player.flashlight ? sprMaksFlash : sprMaksIdle;
-    if (spr.complete && spr.naturalWidth) {
-      ctx.drawImage(spr, -sz / 2, -sz / 2, sz, sz);
-    }
-
-    ctx.restore();
-  }
-
   let lastT = performance.now();
   function loop(now) {
     if (!running) return;
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
 
-    // 1. Silky Physics Movement with Acceleration & Deceleration Inertia!
+    // 1. Weighted Movement + Grounded Natural Human Turn Speed (no spinning top!)
     let mx = joy.dx, my = joy.dy;
     if (keys.KeyW || keys.ArrowUp) my -= 1;
     if (keys.KeyS || keys.ArrowDown) my += 1;
@@ -425,10 +334,10 @@ window.OtdelGame = (() => {
       targetVx = (mx / mag) * clamped * player.speed;
       targetVy = (my / mag) * clamped * player.speed;
       const inputAngle = Math.atan2(targetVy, targetVx);
-      player.angle = angleLerp(player.angle, inputAngle, dt * 15);
+      // Grounded natural turn speed (~7.2 instead of snappy 15!)
+      player.angle = angleLerp(player.angle, inputAngle, dt * 7.2);
     }
 
-    // Smooth inertia (accel 11/s, decel 9.5/s -> real physical weight!)
     const accel = (targetVx !== 0 || targetVy !== 0) ? 11.5 : 9.5;
     player.vx += (targetVx - player.vx) * Math.min(1, dt * accel);
     player.vy += (targetVy - player.vy) * Math.min(1, dt * accel);
@@ -440,17 +349,11 @@ window.OtdelGame = (() => {
     else player.vy *= 0.2;
 
     const moved = Math.hypot(player.x - oldX, player.y - oldY);
-    const curSpd = moved / Math.max(0.001, dt);
-    const spdNorm = Math.min(1, curSpd / player.speed);
+    player.spdNorm = Math.min(1, (moved / Math.max(0.001, dt)) / player.speed);
+    player.walkDist += moved;
 
-    // Torso gently catches up to lookAngle (classic Door Kickers / Hotline Miami organic motion)
-    player.bodyAngle = angleLerp(player.bodyAngle, player.angle, dt * 8.5);
-
-    player.walkPhase += moved * 0.044;
-    player.moveBlend += (spdNorm - player.moveBlend) * Math.min(1, dt * 11);
-
-    if (spdNorm > 0.18) {
-      const stepIdx = Math.floor((player.walkPhase + Math.PI * 0.5) / Math.PI);
+    if (player.spdNorm > 0.16) {
+      const stepIdx = Math.floor(player.walkDist / 84);
       if (stepIdx !== player.lastStepIdx) {
         player.lastStepIdx = stepIdx;
         window.OtdelAudio.sfx(player.indoors ? 'footstep_in' : 'footstep_out');
@@ -461,7 +364,7 @@ window.OtdelGame = (() => {
           footprints.push({
             x: player.x + (Math.random() - 0.5) * 8,
             y: player.y + (Math.random() - 0.5) * 8,
-            a: player.bodyAngle, life: 1.0
+            a: player.angle, life: 1.0
           });
         }
       }
@@ -500,9 +403,8 @@ window.OtdelGame = (() => {
       hudActionBtn.hidden = true;
     }
 
-    // Subtle look-ahead camera follow
-    const lookAheadX = player.x + (player.vx / player.speed) * 26;
-    const lookAheadY = player.y + (player.vy / player.speed) * 26;
+    const lookAheadX = player.x + (player.vx / player.speed) * 24;
+    const lookAheadY = player.y + (player.vy / player.speed) * 24;
     cam.x += (lookAheadX - cam.x) * Math.min(1, dt * 5.8);
     cam.y += (lookAheadY - cam.y) * Math.min(1, dt * 5.8);
     const halfW = W / (2 * cam.zoom);
@@ -534,7 +436,6 @@ window.OtdelGame = (() => {
       ctx.restore();
     }
 
-    // Doors (AI-painted wood/steel leaves + sliding iron bars)
     for (const d of doors) {
       if (d.kind === 'bars') {
         const slideX = easeOutCubic(d.anim) * 108;
@@ -579,10 +480,36 @@ window.OtdelGame = (() => {
       }
     }
 
-    // Maks (Smooth 60 FPS 3-Layer Walk with Inertia & Head-Lead!)
-    drawMaks();
+    // Single exact renderAngle shared by Maks AND Flashlight -> ZERO lag on fast turns!
+    const walkSway = player.spdNorm > 0.12
+      ? Math.sin((player.walkDist / 42) * Math.PI * 0.5) * (player.flashlight ? 0.025 : 0.042) * player.spdNorm
+      : 0;
+    const renderAngle = player.angle + walkSway;
 
-    // Overhead Holding Cell Iron Bars drawn OVER Maks so he walks UNDERNEATH the cage roof!
+    // Maks (real hand-painted sprites: maks_step_l / maks_walk / maks_step_r / maks_flash — ZERO sausage ovals!)
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
+    ctx.beginPath(); ctx.ellipse(5, 7, 27, 24, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.rotate(renderAngle + Math.PI / 2);
+
+    const sz = 104;
+    let activeSpr = sprMaksIdle;
+    if (player.flashlight) {
+      activeSpr = sprMaksFlash;
+    } else if (player.spdNorm > 0.14) {
+      const phase = Math.floor(player.walkDist / 42) % 4;
+      if (phase === 0) activeSpr = sprMaksStepL;
+      else if (phase === 2) activeSpr = sprMaksStepR;
+      else activeSpr = sprMaksIdle;
+    }
+    if (activeSpr.complete && activeSpr.naturalWidth) {
+      ctx.drawImage(activeSpr, -sz / 2, -sz / 2, sz, sz);
+    }
+    ctx.restore();
+
+    // Overhead Holding Cell Iron Bars drawn OVER Maks
     if (sprCellBarsTop.complete && sprCellBarsTop.naturalWidth) {
       ctx.drawImage(sprCellBarsTop, 1886, 36);
     }
@@ -600,19 +527,19 @@ window.OtdelGame = (() => {
       ctx.fillRect(BLDG.x + BLDG.w, BLDG.y, MAP_W - (BLDG.x + BLDG.w), BLDG.h);
     }
 
-    // TRUE Raycasted Volumetric Flashlight Cone aligned strictly to lens pixel
+    // Soft Natural Raycasted Flashlight locked 100% to renderAngle (ZERO lag, softer non-blinding warm glow!)
     if (player.flashlight) {
       ctx.save();
-      const fx = player.x + Math.cos(player.angle) * 38 + Math.cos(player.angle - Math.PI / 2) * 30;
-      const fy = player.y + Math.sin(player.angle) * 38 + Math.sin(player.angle - Math.PI / 2) * 30;
-      const maxDist = 340;
-      const halfSpread = 0.42;
+      const fx = player.x + Math.cos(renderAngle) * 38 + Math.cos(renderAngle - Math.PI / 2) * 30;
+      const fy = player.y + Math.sin(renderAngle) * 38 + Math.sin(renderAngle - Math.PI / 2) * 30;
+      const maxDist = 330;
+      const halfSpread = 0.46;
       const steps = 36;
 
       ctx.beginPath();
       ctx.moveTo(fx, fy);
       for (let i = 0; i <= steps; i++) {
-        const a = player.angle - halfSpread + (i / steps) * (halfSpread * 2);
+        const a = renderAngle - halfSpread + (i / steps) * (halfSpread * 2);
         const d = castLightRay(fx, fy, a, maxDist);
         ctx.lineTo(fx + Math.cos(a) * d, fy + Math.sin(a) * d);
       }
@@ -626,31 +553,32 @@ window.OtdelGame = (() => {
         const frac = k / (fanSteps - 1);
         const spread = halfSpread * (1.0 - frac * 0.65);
         const dist = maxDist * (0.85 + frac * 0.15);
-        const alpha = 0.045 + frac * 0.025;
+        // Softer, atmospheric warm beam (~40% gentler so it never blows out lit rooms to pure white)
+        const alpha = 0.024 + frac * 0.015;
         const grad = ctx.createRadialGradient(fx, fy, 4, fx, fy, dist);
-        grad.addColorStop(0, `rgba(255, 248, 226, ${(alpha * 2.2).toFixed(3)})`);
-        grad.addColorStop(0.28, `rgba(255, 238, 198, ${(alpha * 1.4).toFixed(3)})`);
-        grad.addColorStop(0.68, `rgba(245, 224, 178, ${(alpha * 0.55).toFixed(3)})`);
+        grad.addColorStop(0, `rgba(255, 244, 214, ${(alpha * 2.0).toFixed(3)})`);
+        grad.addColorStop(0.30, `rgba(255, 232, 186, ${(alpha * 1.3).toFixed(3)})`);
+        grad.addColorStop(0.70, `rgba(238, 214, 168, ${(alpha * 0.5).toFixed(3)})`);
         grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.moveTo(fx, fy);
-        ctx.arc(fx, fy, dist, player.angle - spread, player.angle + spread);
+        ctx.arc(fx, fy, dist, renderAngle - spread, renderAngle + spread);
         ctx.closePath();
         ctx.fill();
       }
 
-      const lens = ctx.createRadialGradient(fx, fy, 1, fx, fy, 24);
-      lens.addColorStop(0, 'rgba(255, 252, 238, 0.78)');
-      lens.addColorStop(0.45, 'rgba(255, 236, 185, 0.28)');
+      const lens = ctx.createRadialGradient(fx, fy, 1, fx, fy, 20);
+      lens.addColorStop(0, 'rgba(255, 248, 224, 0.52)');
+      lens.addColorStop(0.5, 'rgba(255, 230, 175, 0.18)');
       lens.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = lens;
-      ctx.beginPath(); ctx.arc(fx, fy, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(fx, fy, 20, 0, Math.PI * 2); ctx.fill();
 
       ctx.restore();
     }
 
-    // Live Outdoor Lighting: UAZ Rotating Blue Beacon (566, 745)
+    // UAZ Rotating Blue Beacon
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const rot = (now * 0.0068) % (Math.PI * 2);
@@ -777,8 +705,7 @@ window.OtdelGame = (() => {
     interiorDark = 0.85;
     exteriorDark = 0.0;
     player.x = 920; player.y = 710; player.vx = 0; player.vy = 0;
-    player.angle = 0; player.bodyAngle = 0;
-    player.walkPhase = 0; player.moveBlend = 0; player.lastStepIdx = 0;
+    player.angle = 0; player.walkDist = 0; player.spdNorm = 0; player.lastStepIdx = -1;
     player.flashlight = false; player.wetSteps = 8; player.indoors = false;
     hudFlashBtn.classList.remove('on');
     enteredOutpost = false;
