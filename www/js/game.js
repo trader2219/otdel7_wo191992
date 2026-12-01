@@ -26,9 +26,8 @@ window.OtdelGame = (() => {
     sprSemDesk.src = './assets/sprites/semenych_desk.png?v=8';
   }
 
-  // Opaque structural walls on 2360x960 stitched map (used for collision AND tight flashlight raycasting)
+  // Opaque structural walls on 2360x960 stitched map
   const WALLS = [
-    // Building outer walls
     { x: 1228, y: 0,   w: 1112, h: 32 },   // Top
     { x: 1228, y: 856, w: 1112, h: 42 },   // Bottom
     { x: 1228, y: 0,   w: 34,   h: 668 },  // Left above front door
@@ -45,7 +44,7 @@ window.OtdelGame = (() => {
     { x: 1922, y: 768, w: 32,  h: 92 }     // Reception <-> Utility (below doorway)
   ];
 
-  // Solid props (UAZ-469, porch railing, furniture, holding cell bars)
+  // Solid props
   const PROPS = [
     { x: 325, y: 662, w: 480, h: 232 },    // UAZ-469 police SUV
     { x: 1068, y: 575, w: 165, h: 22 },    // Porch railing
@@ -80,8 +79,8 @@ window.OtdelGame = (() => {
 
   function makeDoors() {
     return [
-      { id: 'front',   name: 'Входная дверь',    x: 1245, y: 668, len: 94,  dir: 'v', swing: -1, open: false, anim: 0, kind: 'metal' },
-      { id: 'duty',    name: 'Дверь в дежурку',  x: 1636, y: 492, len: 108, dir: 'h', swing: -1, open: false, anim: 0, kind: 'wood' },
+      { id: 'front',   name: 'Входная дверь',    x: 1244, y: 668, len: 94,  dir: 'v', swing: -1, open: false, anim: 0, kind: 'metal' },
+      { id: 'duty',    name: 'Дверь в дежурку',  x: 1636, y: 508, len: 108, dir: 'h', swing: -1, open: false, anim: 0, kind: 'wood' },
       { id: 'cell',    name: 'Дверь в КПЗ',      x: 1869, y: 350, len: 96,  dir: 'v', swing: -1, open: false, anim: 0, kind: 'metal' },
       { id: 'utility', name: 'Дверь в подсобку', x: 1938, y: 668, len: 100, dir: 'v', swing: -1, open: false, anim: 0, kind: 'wood' },
       { id: 'bars',    name: 'Решётка камеры',   x: 2022, y: 294, len: 102, dir: 'h', slide: 1,  open: false, anim: 0, kind: 'bars' }
@@ -96,7 +95,7 @@ window.OtdelGame = (() => {
 
   const player = {
     x: 920, y: 710, r: 20, angle: 0,
-    speed: 148, walkDist: 0, isMoving: false, lastStrideHalf: -1,
+    speed: 218, walkDist: 0, isMoving: false, lastStrideHalf: -1,
     flashlight: false, wetSteps: 8, indoors: false
   };
   const cam = { x: 920, y: 710, zoom: 0.65 };
@@ -164,7 +163,6 @@ window.OtdelGame = (() => {
     return false;
   }
 
-  // Tight raycast vs walls & closed doors (overlap padded slightly so zero light leaks at door hinges!)
   function rayRectDist(ox, oy, dx, dy, r, maxD) {
     const invX = dx !== 0 ? 1 / dx : 1e9;
     const invY = dy !== 0 ? 1 / dy : 1e9;
@@ -280,13 +278,11 @@ window.OtdelGame = (() => {
     W = window.innerWidth; H = window.innerHeight;
     canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // Native crisp 1:1-friendly zoom on 2360x960 stitched map!
     cam.zoom = Math.max(0.54, Math.min(0.76, H / 590));
   }
 
   function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
 
-  // Gritty inked door renderer matching the painted style of the map (wood planks / scratched steel + frame)
   function drawArtDoor(d) {
     ctx.save();
     ctx.translate(d.x, d.y);
@@ -297,42 +293,32 @@ window.OtdelGame = (() => {
     const w = d.len;
     const t = 11;
 
-    // Soft ambient floor shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
     ctx.fillRect(2, 2, w - 2, t + 2);
 
     if (d.kind === 'wood') {
-      // Dark worn Soviet office wood door with grain & inset panel
       ctx.fillStyle = '#3f2c1f';
       ctx.fillRect(0, -t / 2, w, t);
       ctx.fillStyle = '#523928';
       ctx.fillRect(6, -t / 2 + 2, w - 12, t - 4);
-      // Wood grain lines
       ctx.fillStyle = 'rgba(20, 12, 8, 0.35)';
       ctx.fillRect(10, -1, w - 20, 1.5);
     } else {
-      // Heavy scratched dark steel security door (Entrance / Holding Cell)
       ctx.fillStyle = '#252c34';
       ctx.fillRect(0, -t / 2, w, t);
       ctx.fillStyle = '#343d47';
       ctx.fillRect(5, -t / 2 + 2, w - 10, t - 4);
-      // Rivets
       ctx.fillStyle = '#14181e';
-      for (let rx = 8; rx < w - 8; rx += 18) {
-        ctx.fillRect(rx, -t / 2 + 2.5, 2, 2);
-      }
+      for (let rx = 8; rx < w - 8; rx += 18) ctx.fillRect(rx, -t / 2 + 2.5, 2, 2);
     }
 
-    // Crisp dark ink outline matching map art
     ctx.strokeStyle = '#0c0e12';
     ctx.lineWidth = 2.2;
     ctx.strokeRect(0, -t / 2, w, t);
 
-    // Subtle top edge catchlight
     ctx.fillStyle = 'rgba(255, 240, 215, 0.09)';
     ctx.fillRect(2, -t / 2 + 1.5, w - 4, 2);
 
-    // Hinge & handle
     ctx.fillStyle = '#181c22';
     ctx.beginPath(); ctx.arc(4, 0, 3.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#9c9284';
@@ -350,7 +336,7 @@ window.OtdelGame = (() => {
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
 
-    // 1. Weighted Door Kickers 1 Movement (slight step cadence modulation -> zero ice-skating!)
+    // 1. Crisp Door Kickers 1 Movement (natural brisk speed 218 px/s, no ghosting)
     let mx = joy.dx, my = joy.dy;
     if (keys.KeyW || keys.ArrowUp) my -= 1;
     if (keys.KeyS || keys.ArrowDown) my += 1;
@@ -361,12 +347,8 @@ window.OtdelGame = (() => {
     if (mag > 0.08 && dlgBar.hidden) {
       player.isMoving = true;
       const clamped = Math.min(1, mag);
-
-      // Subtle step-weight modulation synced to stride cycle
-      const strideSin = Math.abs(Math.sin((player.walkDist / 44) * Math.PI));
-      const cadence = 0.85 + 0.15 * strideSin;
-      const vx = (mx / mag) * clamped * player.speed * cadence * dt;
-      const vy = (my / mag) * clamped * player.speed * cadence * dt;
+      const vx = (mx / mag) * clamped * player.speed * dt;
+      const vy = (my / mag) * clamped * player.speed * dt;
 
       const oldX = player.x, oldY = player.y;
       if (!isBlocked(player.x + vx, player.y, player.r)) player.x += vx;
@@ -379,10 +361,10 @@ window.OtdelGame = (() => {
       let diff = targetAngle - player.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      player.angle += diff * Math.min(1, dt * 11);
+      player.angle += diff * Math.min(1, dt * 12);
 
-      // Trigger footstep audio & wet prints strictly when each boot plants on the floor
-      const halfStep = Math.floor(player.walkDist / 44);
+      // Step length 42px per phase -> 168px full 4-phase stride cycle
+      const halfStep = Math.floor(player.walkDist / 84);
       if (halfStep !== player.lastStrideHalf && moved > 0.15) {
         player.lastStrideHalf = halfStep;
         window.OtdelAudio.sfx(player.indoors ? 'footstep_in' : 'footstep_out');
@@ -434,9 +416,8 @@ window.OtdelGame = (() => {
       hudActionBtn.hidden = true;
     }
 
-    // Smooth camera follow + clamping
-    cam.x += (player.x - cam.x) * Math.min(1, dt * 6.2);
-    cam.y += (player.y - cam.y) * Math.min(1, dt * 6.2);
+    cam.x += (player.x - cam.x) * Math.min(1, dt * 6.5);
+    cam.y += (player.y - cam.y) * Math.min(1, dt * 6.5);
     const halfW = W / (2 * cam.zoom);
     const halfH = H / (2 * cam.zoom);
     const clampedCamX = MAP_W > halfW * 2 ? Math.max(halfW, Math.min(MAP_W - halfW, cam.x)) : MAP_W / 2;
@@ -457,7 +438,6 @@ window.OtdelGame = (() => {
       ctx.drawImage(mapImg, 0, 0, MAP_W, MAP_H);
     }
 
-    // Wet indoor footprints
     for (const fp of footprints) {
       ctx.save();
       ctx.translate(fp.x, fp.y);
@@ -467,7 +447,6 @@ window.OtdelGame = (() => {
       ctx.restore();
     }
 
-    // Doors (painted-style inked wood/steel + sliding iron bars)
     for (const d of doors) {
       if (d.kind === 'bars') {
         const slideX = easeOutCubic(d.anim) * 90;
@@ -490,7 +469,6 @@ window.OtdelGame = (() => {
       }
     }
 
-    // Semyonych seated at Duty Office desk
     if (sprSemDesk.complete && sprSemDesk.naturalWidth) {
       ctx.save();
       const breath = 1 + Math.sin(now * 0.0022) * 0.012;
@@ -512,7 +490,7 @@ window.OtdelGame = (() => {
       }
     }
 
-    // Maks (Player) with smooth cross-faded Door Kickers 1 stride!
+    // Maks (Player) — crisp 4-phase stride with zero double-exposure ghosting + smooth shoulder sway
     ctx.save();
     ctx.translate(player.x, player.y);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
@@ -521,41 +499,28 @@ window.OtdelGame = (() => {
     ctx.rotate(player.angle + Math.PI / 2);
 
     const sz = 104;
+    let activeSpr = sprMaksIdle;
     if (player.flashlight) {
-      if (player.isMoving) ctx.rotate(Math.sin((player.walkDist / 44) * Math.PI) * 0.045);
-      if (sprMaksFlash.complete && sprMaksFlash.naturalWidth) {
-        ctx.drawImage(sprMaksFlash, -sz / 2, -sz / 2, sz, sz);
-      }
+      activeSpr = sprMaksFlash;
+      if (player.isMoving) ctx.rotate(Math.sin((player.walkDist / 42) * Math.PI * 0.5) * 0.045);
     } else if (player.isMoving) {
-      // Smooth sinusoidal blend between Idle <-> StepL <-> Idle <-> StepR (zero hard frame snap!)
-      const s = Math.sin((player.walkDist / 44) * Math.PI);
-      const stepAmt = Math.abs(s); // 0..1
-      const stepSpr = s >= 0 ? sprMaksStepL : sprMaksStepR;
-      ctx.rotate(s * 0.035); // subtle natural shoulder twist
+      const phase = Math.floor(player.walkDist / 42) % 4;
+      if (phase === 0) activeSpr = sprMaksStepL;
+      else if (phase === 2) activeSpr = sprMaksStepR;
+      else activeSpr = sprMaksIdle;
+      ctx.rotate(Math.sin((player.walkDist / 42) * Math.PI * 0.5) * 0.04);
+    }
 
-      if (sprMaksIdle.complete && sprMaksIdle.naturalWidth && stepAmt < 0.98) {
-        ctx.globalAlpha = 1 - stepAmt * 0.85;
-        ctx.drawImage(sprMaksIdle, -sz / 2, -sz / 2, sz, sz);
-      }
-      if (stepSpr.complete && stepSpr.naturalWidth && stepAmt > 0.02) {
-        ctx.globalAlpha = stepAmt;
-        ctx.drawImage(stepSpr, -sz / 2, -sz / 2, sz, sz);
-      }
-      ctx.globalAlpha = 1;
-    } else {
-      if (sprMaksIdle.complete && sprMaksIdle.naturalWidth) {
-        ctx.drawImage(sprMaksIdle, -sz / 2, -sz / 2, sz, sz);
-      }
+    if (activeSpr.complete && activeSpr.naturalWidth) {
+      ctx.drawImage(activeSpr, -sz / 2, -sz / 2, sz, sz);
     }
     ctx.restore();
 
-    // Unified Interior Darkness (when Maks is outside)
     if (interiorDark > 0.008) {
       ctx.fillStyle = `rgba(3, 5, 9, ${interiorDark.toFixed(3)})`;
       ctx.fillRect(BLDG.x, BLDG.y, BLDG.w, BLDG.h);
     }
 
-    // Subtle Exterior Dimming (when Maks is inside)
     if (exteriorDark > 0.008) {
       ctx.fillStyle = `rgba(3, 5, 10, ${exteriorDark.toFixed(3)})`;
       ctx.fillRect(0, 0, BLDG.x, MAP_H);
@@ -564,13 +529,13 @@ window.OtdelGame = (() => {
       ctx.fillRect(BLDG.x + BLDG.w, BLDG.y, MAP_W - (BLDG.x + BLDG.w), BLDG.h);
     }
 
-    // TRUE Raycasted Volumetric Flashlight Cone (originates straight from lens & stops cleanly at walls/doors)
+    // TRUE Raycasted Volumetric Flashlight Cone aligned to EXACT lens pixel (forward=38, left=30)
     if (player.flashlight) {
       ctx.save();
-      const fx = player.x + Math.cos(player.angle) * 32 + Math.cos(player.angle - Math.PI / 2) * 16;
-      const fy = player.y + Math.sin(player.angle) * 32 + Math.sin(player.angle - Math.PI / 2) * 16;
+      const fx = player.x + Math.cos(player.angle) * 38 + Math.cos(player.angle - Math.PI / 2) * 30;
+      const fy = player.y + Math.sin(player.angle) * 38 + Math.sin(player.angle - Math.PI / 2) * 30;
       const maxDist = 340;
-      const halfSpread = 0.44;
+      const halfSpread = 0.42;
       const steps = 36;
 
       ctx.beginPath();
@@ -604,17 +569,17 @@ window.OtdelGame = (() => {
         ctx.fill();
       }
 
-      const lens = ctx.createRadialGradient(fx, fy, 1, fx, fy, 26);
-      lens.addColorStop(0, 'rgba(255, 252, 238, 0.72)');
-      lens.addColorStop(0.45, 'rgba(255, 236, 185, 0.25)');
+      const lens = ctx.createRadialGradient(fx, fy, 1, fx, fy, 24);
+      lens.addColorStop(0, 'rgba(255, 252, 238, 0.78)');
+      lens.addColorStop(0.45, 'rgba(255, 236, 185, 0.28)');
       lens.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = lens;
-      ctx.beginPath(); ctx.arc(fx, fy, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(fx, fy, 24, 0, Math.PI * 2); ctx.fill();
 
       ctx.restore();
     }
 
-    // Live Outdoor Lighting: UAZ Rotating Blue Beacon (exact position 566, 745)
+    // Live Outdoor Lighting: UAZ Rotating Blue Beacon (566, 745)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const rot = (now * 0.0068) % (Math.PI * 2);
@@ -632,7 +597,6 @@ window.OtdelGame = (() => {
     ctx.fillStyle = bHalo; ctx.beginPath(); ctx.arc(bx, by, 240, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // Live Outdoor-Only Rain (strictly outside the building x < 1234)
     if (window.OtdelScene.cfg.rainLevel > 0) {
       ctx.save();
       ctx.beginPath();
@@ -658,7 +622,6 @@ window.OtdelGame = (() => {
 
     ctx.restore();
 
-    // 4. Subtle Minimalist Floating Virtual Joystick
     if (joy.active) {
       ctx.save();
       ctx.strokeStyle = 'rgba(232, 229, 220, 0.20)';
