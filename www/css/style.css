@@ -53,7 +53,6 @@ body.in-game .audio-corner {
   display: none;
 }
 
-/* Cinematic Intro Curtain */
 .intro-curtain {
   position: fixed;
   inset: 0;
@@ -63,9 +62,7 @@ body.in-game .audio-corner {
   z-index: 45;
   transition: opacity 1.35s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
-body.intro-ready .intro-curtain {
-  opacity: 0;
-}
+body.intro-ready .intro-curtain { opacity: 0; }
 
 .fade-overlay {
   position: fixed;
@@ -101,7 +98,6 @@ body.intro-ready .audio-corner.on { opacity: 0.92; transition: opacity 0.2s ease
   stroke-width: 1.6;
 }
 
-/* Main Menu */
 .menu-screen {
   position: fixed;
   inset: 0;
@@ -128,10 +124,7 @@ body.sub-open .menu-screen {
   transform: translateY(-8px);
   transition: opacity 0.9s ease 0.32s, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.32s;
 }
-body.intro-ready .title-wrap {
-  opacity: 1;
-  transform: translateY(0);
-}
+body.intro-ready .title-wrap { opacity: 1; transform: translateY(0); }
 
 .game-logo {
   width: clamp(148px, 21vw, 230px);
@@ -192,10 +185,7 @@ body.intro-ready .title-wrap {
 .menu-link:nth-child(3) { transition-delay: 0.68s, 0.68s, 0s, 0s; }
 .menu-link:nth-child(4) { transition-delay: 0.76s, 0.76s, 0s, 0s; }
 
-body.intro-ready .menu-link {
-  opacity: 1;
-  transform: translateX(0);
-}
+body.intro-ready .menu-link { opacity: 1; transform: translateX(0); }
 body.intro-done .menu-link {
   transition-delay: 0s !important;
   transition: color 0.18s ease, transform 0.14s ease, text-shadow 0.18s ease;
@@ -211,20 +201,12 @@ body.intro-done .menu-link {
   margin-right: 0;
   transition: width 0.18s ease, margin-right 0.18s ease;
 }
-
 .menu-link.primary-focus {
   color: #ffffff;
   text-shadow: 0 0 18px rgba(255, 255, 255, 0.28), 0 2px 12px rgba(0, 0, 0, 0.95);
 }
-
-.menu-link.primary-focus::before {
-  width: 15px;
-  margin-right: 9px;
-}
-
-.menu-link:active {
-  transform: translateX(3px);
-}
+.menu-link.primary-focus::before { width: 15px; margin-right: 9px; }
+.menu-link:active { transform: translateX(3px); }
 
 .menu-footer {
   font-size: 10px;
@@ -237,7 +219,6 @@ body.intro-done .menu-link {
 }
 body.intro-ready .menu-footer { opacity: 1; }
 
-/* Sub-Screens */
 .sub-screen {
   position: fixed;
   inset: 0;
@@ -251,11 +232,7 @@ body.intro-ready .menu-footer { opacity: 1; }
   transform: translateX(14px);
   transition: opacity 0.24s ease, transform 0.24s ease;
 }
-body.sub-open .sub-screen {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateX(0);
-}
+body.sub-open .sub-screen { opacity: 1; pointer-events: auto; transform: translateX(0); }
 
 .sub-head {
   font-size: clamp(16px, 2.3vw, 22px);
@@ -287,7 +264,6 @@ body.sub-open .sub-screen {
   padding: 4px 0;
   border-bottom: 1px solid rgba(232, 229, 220, 0.08);
 }
-
 .opt-label {
   font-size: clamp(12.5px, 1.6vw, 15px);
   font-weight: 300;
@@ -295,13 +271,7 @@ body.sub-open .sub-screen {
   text-transform: uppercase;
   color: rgba(232, 229, 220, 0.72);
 }
-
-.opt-stepper {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
+.opt-stepper { display: inline-flex; align-items: center; gap: 4px; }
 .step-arrow {
   background: transparent;
   border: none;
@@ -312,7 +282,6 @@ body.sub-open .sub-screen {
   transition: color 0.15s, transform 0.12s;
 }
 .step-arrow:hover, .step-arrow:active { color: #ffffff; transform: scale(1.12); }
-
 .step-val {
   min-width: 58px;
   text-align: center;
@@ -342,11 +311,7 @@ body.sub-open .sub-screen {
 .shift-name { font-size: 14px; font-weight: 400; letter-spacing: 0.12em; text-transform: uppercase; }
 .shift-info { font-family: 'Segoe UI', Roboto, sans-serif; font-size: 10.5px; color: rgba(232, 229, 220, 0.55); letter-spacing: 0.02em; }
 
-.dossier-list {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
+.dossier-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .dos-cell { display: flex; flex-direction: column; gap: 3px; }
 .dos-cell img {
   width: 100%;
@@ -397,8 +362,8 @@ body.in-game .game-layer { display: block; }
 .hud-top {
   position: fixed;
   top: max(12px, env(safe-area-inset-top));
-  left: max(22px, env(safe-area-inset-left));
-  right: max(22px, env(safe-area-inset-right));
+  left: max(28px, calc(env(safe-area-inset-left) + 12px));
+  right: max(28px, calc(env(safe-area-inset-right) + 12px));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -438,7 +403,7 @@ body.in-game .game-layer { display: block; }
 
 .hud-controls {
   position: fixed;
-  right: max(22px, env(safe-area-inset-right));
+  right: max(28px, calc(env(safe-area-inset-right) + 12px));
   bottom: max(18px, env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
@@ -498,18 +463,18 @@ body.in-game .game-layer { display: block; }
   background: rgba(35, 30, 18, 0.82);
 }
 
-/* Dialogue Noir Strip */
+/* Dialogue Noir Strip (safe margins away from rounded phone edges) */
 .dlg-bar {
   position: fixed;
-  left: max(22px, env(safe-area-inset-left));
-  right: max(22px, env(safe-area-inset-right));
-  bottom: max(14px, env(safe-area-inset-bottom));
+  left: max(36px, calc(env(safe-area-inset-left) + 18px));
+  right: max(36px, calc(env(safe-area-inset-right) + 18px));
+  bottom: max(16px, env(safe-area-inset-bottom));
   z-index: 55;
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 10px 16px 10px 10px;
-  background: rgba(6, 9, 14, 0.92);
+  background: rgba(6, 9, 14, 0.93);
   border-top: 1px solid rgba(232, 229, 220, 0.22);
   border-left: 2px solid rgba(240, 237, 228, 0.75);
 }
@@ -522,10 +487,7 @@ body.in-game .game-layer { display: block; }
   flex-shrink: 0;
   filter: contrast(1.06);
 }
-.dlg-content {
-  flex: 1;
-  min-width: 0;
-}
+.dlg-content { flex: 1; min-width: 0; }
 .dlg-name {
   font-size: 11px;
   letter-spacing: 0.18em;
@@ -541,13 +503,13 @@ body.in-game .game-layer { display: block; }
 }
 .dlg-next {
   background: transparent;
-  border: 1px solid rgba(232, 229, 220, 0.28);
+  border: 1px solid rgba(232, 229, 220, 0.30);
   color: #f0ede4;
   font-family: inherit;
   font-size: 11px;
   letter-spacing: 0.15em;
   text-transform: uppercase;
-  padding: 8px 14px;
+  padding: 8px 16px;
   cursor: pointer;
   flex-shrink: 0;
 }

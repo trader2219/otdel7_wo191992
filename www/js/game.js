@@ -6,9 +6,12 @@ window.OtdelGame = (() => {
   let rafId = null;
   let canvas, ctx, W = 0, H = 0;
 
-  // Assets (2.7K crisp map + 90-deg sprites)
+  // Assets (2.7K door-free map + 2.5D UAZ roof + 4-phase Maks walk + Semyonych)
   const mapImg = new Image();
-  const sprMaksWalk = new Image();
+  const sprUazRoof = new Image();
+  const sprMaksIdle = new Image();
+  const sprMaksStepL = new Image();
+  const sprMaksStepR = new Image();
   const sprMaksFlash = new Image();
   const sprSemDesk = new Image();
   let assetsLoaded = false;
@@ -16,35 +19,41 @@ window.OtdelGame = (() => {
   function loadAssets() {
     if (assetsLoaded) return;
     assetsLoaded = true;
-    mapImg.src = './assets/ch1_map.jpg?v=9';
-    sprMaksWalk.src = './assets/sprites/maks_walk.png?v=8';
+    mapImg.src = './assets/ch1_map.jpg?v=10';
+    sprUazRoof.src = './assets/sprites/uaz_roof.png?v=10';
+    sprMaksIdle.src = './assets/sprites/maks_walk.png?v=8';
+    sprMaksStepL.src = './assets/sprites/maks_step_l.png?v=10';
+    sprMaksStepR.src = './assets/sprites/maks_step_r.png?v=10';
     sprMaksFlash.src = './assets/sprites/maks_flash.png?v=8';
     sprSemDesk.src = './assets/sprites/semenych_desk.png?v=8';
   }
 
-  // Pixel-accurate solid colliders on ch1_map.jpg (logical 1376x768)
-  const SOLIDS = [
-    // UAZ-469 police SUV
-    { x: 205, y: 528, w: 280, h: 145 },
-    // Porch railing
-    { x: 568, y: 446, w: 100, h: 16 },
-
-    // Building outer walls (generous front doorway clearance 498..590)
+  // Opaque structural walls (used both for collision AND real flashlight raycasting!)
+  const WALLS = [
+    // Building outer walls
     { x: 664, y: 78, w: 644, h: 24 },   // Top
     { x: 664, y: 650, w: 644, h: 32 },  // Bottom
-    { x: 664, y: 78, w: 24, h: 420 },   // Left above front door (78..498)
-    { x: 664, y: 590, w: 24, h: 92 },   // Left below front door (590..682)
+    { x: 664, y: 78, w: 24, h: 420 },   // Left above front door
+    { x: 664, y: 590, w: 24, h: 92 },   // Left below front door
     { x: 1286, y: 78, w: 22, h: 432 },  // Right above back door
     { x: 1286, y: 584, w: 22, h: 98 },  // Right below back door
 
-    // Interior dividing walls (clean doorway openings)
+    // Interior dividing walls
     { x: 686, y: 400, w: 240, h: 64 },  // Duty <-> Reception (left + window)
     { x: 998, y: 400, w: 292, h: 22 },  // Upper <-> Lower (right of Duty door)
     { x: 998, y: 422, w: 114, h: 40 },  // Brick face reception right
     { x: 1030, y: 98, w: 22, h: 212 },  // Duty <-> Cell (above doorway)
     { x: 1030, y: 384, w: 22, h: 24 },  // Duty <-> Cell (below doorway)
     { x: 1110, y: 406, w: 20, h: 94 },  // Reception <-> Utility (above doorway)
-    { x: 1110, y: 576, w: 20, h: 78 },  // Reception <-> Utility (below doorway)
+    { x: 1110, y: 576, w: 20, h: 78 }   // Reception <-> Utility (below doorway)
+  ];
+
+  // Additional solid colliders (furniture, UAZ-469 expanded so head never clips fender, porch rail, bars)
+  const PROPS = [
+    // UAZ-469 police SUV (expanded slightly upward so Maks stops right at the fender!)
+    { x: 202, y: 514, w: 286, h: 162 },
+    // Porch railing
+    { x: 568, y: 446, w: 100, h: 16 },
 
     // Reception furniture
     { x: 694, y: 462, w: 34, h: 40 },   // Coat rack
@@ -72,36 +81,34 @@ window.OtdelGame = (() => {
     { x: 1204, y: 604, w: 74, h: 46 }   // Generator/unit
   ];
 
-  // Interactive hinged doors (fixed inward swing directions + locked back exit)
+  const SOLIDS = [...WALLS, ...PROPS];
+
+  // Interactive doors (hinged realistic leaves + sliding iron holding cell gate!)
   function makeDoors() {
     return [
-      { id: 'front',   name: 'Входная дверь',   x: 676,  y: 500, len: 86, dir: 'v', swing: -1, open: false, anim: 0, metal: true },
-      { id: 'duty',    name: 'Дверь в дежурку', x: 928,  y: 416, len: 68, dir: 'h', swing: -1, open: false, anim: 0, metal: false },
-      { id: 'cell',    name: 'Дверь в КПЗ',     x: 1041, y: 312, len: 70, dir: 'v', swing: -1, open: false, anim: 0, metal: true },
-      { id: 'utility', name: 'Дверь в подсобку',x: 1120, y: 502, len: 72, dir: 'v', swing: -1, open: false, anim: 0, metal: false },
-      { id: 'back',    name: 'Чёрный выход',    x: 1296, y: 512, len: 70, dir: 'v', swing: -1, open: false, anim: 0, metal: true, locked: true },
-      { id: 'bars',    name: 'Решётка камеры',  x: 1125, y: 272, len: 64, dir: 'h', swing: 1,  open: false, anim: 0, metal: true }
+      { id: 'front',   name: 'Входная дверь',    x: 676,  y: 500, len: 86, dir: 'v', swing: -1, open: false, anim: 0, kind: 'metal' },
+      { id: 'duty',    name: 'Дверь в дежурку',  x: 928,  y: 416, len: 68, dir: 'h', swing: -1, open: false, anim: 0, kind: 'wood' },
+      { id: 'cell',    name: 'Дверь в КПЗ',      x: 1041, y: 312, len: 70, dir: 'v', swing: -1, open: false, anim: 0, kind: 'metal' },
+      { id: 'utility', name: 'Дверь в подсобку', x: 1120, y: 502, len: 72, dir: 'v', swing: -1, open: false, anim: 0, kind: 'wood' },
+      { id: 'back',    name: 'Чёрный выход',     x: 1296, y: 512, len: 70, dir: 'v', swing: -1, open: false, anim: 0, kind: 'metal', locked: true },
+      { id: 'bars',    name: 'Решётка камеры',   x: 1124, y: 266, len: 66, dir: 'h', slide: 1,  open: false, anim: 0, kind: 'bars' }
     ];
   }
 
-  // Whole-building footprint for unified indoor/outdoor visibility
   const BLDG = { x: 682, y: 96, w: 610, h: 560 };
 
-  // State
   let doors = [];
   let interiorDark = 0.85;
   let exteriorDark = 0.0;
 
   const player = {
     x: 508, y: 552, r: 13, angle: 0,
-    speed: 152, walkCycle: 0, stepTimer: 0,
-    flashlight: false, wetSteps: 8,
-    indoors: false
+    speed: 152, walkDist: 0, isMoving: false, stepTimer: 0,
+    flashlight: false, wetSteps: 8, indoors: false
   };
   const cam = { x: 508, y: 552, zoom: 1.05 };
   const sem = { x: 849, y: 221, talked: false };
 
-  // Controls
   const joy = { active: false, id: null, sx: 0, sy: 0, cx: 0, cy: 0, dx: 0, dy: 0 };
   const keys = {};
   const footprints = [];
@@ -110,7 +117,6 @@ window.OtdelGame = (() => {
     spd: 420 + Math.random() * 200, len: 14 + Math.random() * 14
   }));
 
-  // Dialogue system
   let dlgQueue = [];
   let activePrompt = null;
   let enteredOutpost = false;
@@ -129,10 +135,7 @@ window.OtdelGame = (() => {
   }
 
   function advanceDialogue() {
-    if (!dlgQueue.length) {
-      dlgBar.hidden = true;
-      return;
-    }
+    if (!dlgQueue.length) { dlgBar.hidden = true; return; }
     const line = dlgQueue.shift();
     dlgPort.src = line.portrait;
     dlgName.textContent = line.name;
@@ -168,11 +171,44 @@ window.OtdelGame = (() => {
     return false;
   }
 
+  // Fast 2D ray vs AABB intersection so the flashlight genuinely stops at brick walls & closed doors!
+  function rayRectDist(ox, oy, dx, dy, r, maxD) {
+    const invX = dx !== 0 ? 1 / dx : 1e9;
+    const invY = dy !== 0 ? 1 / dy : 1e9;
+    const t1 = (r.x - ox) * invX;
+    const t2 = (r.x + r.w - ox) * invX;
+    const t3 = (r.y - oy) * invY;
+    const t4 = (r.y + r.h - oy) * invY;
+    const tmin = Math.max(Math.min(t1, t2), Math.min(t3, t4));
+    const tmax = Math.min(Math.max(t1, t2), Math.max(t3, t4));
+    if (tmax < 0 || tmin > tmax || tmin < 0 || tmin > maxD) return maxD;
+    return tmin;
+  }
+
+  function castLightRay(ox, oy, ang, maxD) {
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    let best = maxD;
+    for (let i = 0; i < WALLS.length; i++) {
+      const d = rayRectDist(ox, oy, dx, dy, WALLS[i], best);
+      if (d < best) best = d;
+    }
+    for (let i = 0; i < doors.length; i++) {
+      const dr = doors[i];
+      if (dr.kind !== 'bars' && dr.anim < 0.45) {
+        const box = dr.dir === 'v'
+          ? { x: dr.x - 3, y: dr.y, w: 6, h: dr.len }
+          : { x: dr.x, y: dr.y - 3, w: dr.len, h: 6 };
+        const d = rayRectDist(ox, oy, dx, dy, box, best);
+        if (d < best) best = d;
+      }
+    }
+    return best;
+  }
+
   function findNearbyAction() {
     let best = null;
     let bestDist = 9999;
 
-    // Doors
     for (const d of doors) {
       const cx = d.dir === 'v' ? d.x : d.x + d.len * 0.5;
       const cy = d.dir === 'v' ? d.y + d.len * 0.5 : d.y;
@@ -203,7 +239,6 @@ window.OtdelGame = (() => {
       }
     }
 
-    // Semyonych in Duty Office
     const distSem = Math.hypot(player.x - 852, player.y - 312);
     if (distSem < 86 && player.indoors && player.y < 405 && player.x < 1035) {
       best = {
@@ -232,7 +267,6 @@ window.OtdelGame = (() => {
       };
     }
 
-    // Duty Window (from inside Duty Office)
     if (player.indoors && player.y < 405 && Math.hypot(player.x - 778, player.y - 356) < 62) {
       best = {
         label: 'Окошко дежурной части',
@@ -246,7 +280,6 @@ window.OtdelGame = (() => {
       };
     }
 
-    // Breaker box in Utility Room
     if (player.indoors && player.x > 1118 && Math.hypot(player.x - 1175, player.y - 492) < 60) {
       best = {
         label: 'Осмотреть электрощиток',
@@ -268,9 +301,10 @@ window.OtdelGame = (() => {
     W = window.innerWidth; H = window.innerHeight;
     canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // Comfortable wide overview based on landscape height so whole rooms + Semyonych stay clearly visible & sharp!
     cam.zoom = Math.max(0.88, Math.min(1.16, H / 415));
   }
+
+  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
 
   let lastT = performance.now();
   function loop(now) {
@@ -287,12 +321,17 @@ window.OtdelGame = (() => {
     const mag = Math.hypot(mx, my);
 
     if (mag > 0.08 && dlgBar.hidden) {
+      player.isMoving = true;
       const clamped = Math.min(1, mag);
       const vx = (mx / mag) * clamped * player.speed * dt;
       const vy = (my / mag) * clamped * player.speed * dt;
 
+      const oldX = player.x, oldY = player.y;
       if (!isBlocked(player.x + vx, player.y, player.r)) player.x += vx;
       if (!isBlocked(player.x, player.y + vy, player.r)) player.y += vy;
+
+      const moved = Math.hypot(player.x - oldX, player.y - oldY);
+      player.walkDist += moved;
 
       const targetAngle = Math.atan2(vy, vx);
       let diff = targetAngle - player.angle;
@@ -300,9 +339,8 @@ window.OtdelGame = (() => {
       while (diff < -Math.PI) diff += Math.PI * 2;
       player.angle += diff * Math.min(1, dt * 13);
 
-      player.walkCycle += dt * 10.0 * clamped;
       player.stepTimer -= dt * clamped;
-      if (player.stepTimer <= 0) {
+      if (player.stepTimer <= 0 && moved > 0.2) {
         player.stepTimer = 0.34;
         window.OtdelAudio.sfx(player.indoors ? 'footstep_in' : 'footstep_out');
         if (!player.indoors) {
@@ -312,16 +350,15 @@ window.OtdelGame = (() => {
           footprints.push({
             x: player.x + (Math.random() - 0.5) * 5,
             y: player.y + (Math.random() - 0.5) * 5,
-            a: player.angle,
-            life: 1.0
+            a: player.angle, life: 1.0
           });
         }
       }
     } else {
-      player.walkCycle *= 0.85;
+      player.isMoving = false;
     }
 
-    // 2. Indoor / Outdoor state + Audio muffling + Smooth lighting
+    // 2. Indoor / Outdoor state + Lighting
     const insideNow = isInsideBuilding(player.x, player.y);
     if (insideNow !== player.indoors) {
       player.indoors = insideNow;
@@ -332,25 +369,20 @@ window.OtdelGame = (() => {
       }
     }
 
-    // Outside: whole building interior is 85% dark; Inside: whole building is 100% clear & street subtly dims (~45%)!
-    const tgtIntDark = player.indoors ? 0.0 : 0.85;
-    const tgtExtDark = player.indoors ? 0.45 : 0.0;
-    interiorDark += (tgtIntDark - interiorDark) * Math.min(1, dt * 7.0);
-    exteriorDark += (tgtExtDark - exteriorDark) * Math.min(1, dt * 6.0);
+    interiorDark += ((player.indoors ? 0.0 : 0.85) - interiorDark) * Math.min(1, dt * 7.0);
+    exteriorDark += ((player.indoors ? 0.45 : 0.0) - exteriorDark) * Math.min(1, dt * 6.0);
 
-    // Smooth door animations
     for (const d of doors) {
       const tgt = d.open ? 1 : 0;
-      d.anim += (tgt - d.anim) * Math.min(1, dt * 9);
+      const spd = d.kind === 'bars' ? 5.5 : 8.0;
+      d.anim += (tgt - d.anim) * Math.min(1, dt * spd);
     }
 
-    // Fade wet footprints
     for (let i = footprints.length - 1; i >= 0; i--) {
       footprints[i].life -= dt * 0.14;
       if (footprints[i].life <= 0) footprints.splice(i, 1);
     }
 
-    // Nearby contextual action button
     activePrompt = dlgBar.hidden ? findNearbyAction() : null;
     if (activePrompt) {
       hudActionBtn.textContent = activePrompt.label;
@@ -376,7 +408,6 @@ window.OtdelGame = (() => {
     ctx.scale(cam.zoom, cam.zoom);
     ctx.translate(-clampedCamX, -clampedCamY);
 
-    // Base crisp 2.7K map drawn with high-quality smoothing into 1376x768 world space
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     if (mapImg.complete && mapImg.naturalWidth) {
@@ -388,48 +419,72 @@ window.OtdelGame = (() => {
       ctx.save();
       ctx.translate(fp.x, fp.y);
       ctx.rotate(fp.a);
-      ctx.fillStyle = `rgba(18, 28, 38, ${(fp.life * 0.38).toFixed(2)})`;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 4.2, 2.1, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = `rgba(18, 28, 38, ${(fp.life * 0.36).toFixed(2)})`;
+      ctx.beginPath(); ctx.ellipse(0, 0, 4.2, 2.1, 0, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
-    // Hinged doors (clean realistic thin leaves with shadow & hardware)
+    // Realistic Single Doors (Hinged wood/metal + Sliding iron holding cell bars)
     for (const d of doors) {
-      ctx.save();
-      ctx.translate(d.x, d.y);
-      const baseAngle = d.dir === 'v' ? Math.PI / 2 : 0;
-      const openAngle = baseAngle + d.anim * (Math.PI * 0.48) * d.swing;
-      ctx.rotate(openAngle);
-      // Soft floor shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-      ctx.fillRect(1, -0.5, d.len - 2, 8.5);
-      // Door leaf
-      ctx.fillStyle = d.id === 'bars' ? '#3d4550' : d.metal ? '#2b333c' : '#4a3424';
-      ctx.fillRect(0, -3, d.len, 6);
-      ctx.strokeStyle = 'rgba(12, 14, 18, 0.85)';
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(0, -3, d.len, 6);
-      // Subtle top bevel highlight
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.fillRect(1, -2.5, d.len - 2, 1.5);
-      // Door handle
-      ctx.fillStyle = '#aba192';
-      ctx.fillRect(d.len - 10, -4.2, 3.5, 8.4);
-      ctx.restore();
+      if (d.kind === 'bars') {
+        // Sliding iron jail cell gate!
+        const slideX = easeOutCubic(d.anim) * 58;
+        ctx.save();
+        ctx.translate(d.x + slideX, d.y);
+        // Shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.fillRect(0, 2, d.len, 9);
+        // Top & bottom iron rails
+        ctx.fillStyle = '#363e48';
+        ctx.fillRect(0, -3.5, d.len, 7);
+        ctx.strokeStyle = '#12161c';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(0, -3.5, d.len, 7);
+        // Individual vertical iron bars across gate
+        ctx.fillStyle = '#6c7785';
+        for (let bx = 6; bx < d.len - 4; bx += 11) {
+          ctx.fillRect(bx, -3.5, 3, 7);
+        }
+        // Lock plate
+        ctx.fillStyle = '#1e242b';
+        ctx.fillRect(4, -4.5, 10, 9);
+        ctx.restore();
+      } else {
+        // Hinged door leaf (opens cleanly flush against wall)
+        ctx.save();
+        ctx.translate(d.x, d.y);
+        const baseAngle = d.dir === 'v' ? Math.PI / 2 : 0;
+        const openAngle = baseAngle + easeOutCubic(d.anim) * (Math.PI * 0.49) * d.swing;
+        ctx.rotate(openAngle);
+        // Floor contact shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+        ctx.fillRect(1, 1, d.len - 2, 7.5);
+        // Leaf body
+        ctx.fillStyle = d.kind === 'metal' ? '#2c343d' : '#533926';
+        ctx.fillRect(0, -3.2, d.len, 6.4);
+        // Subtle bevel + dark outline
+        ctx.fillStyle = d.kind === 'metal' ? 'rgba(190,210,230,0.12)' : 'rgba(255,215,170,0.10)';
+        ctx.fillRect(2, -2.5, d.len - 4, 1.8);
+        ctx.strokeStyle = 'rgba(10, 12, 16, 0.88)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(0, -3.2, d.len, 6.4);
+        // Hinge pin + metal handle
+        ctx.fillStyle = '#7c828a';
+        ctx.beginPath(); ctx.arc(2.5, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#b4aa9a';
+        ctx.fillRect(d.len - 11, -4.4, 4, 8.8);
+        ctx.restore();
+      }
     }
 
-    // Semyonych seated at Duty Office desk (exact angle + subtle breathing & pen micro-motion)
+    // Semyonych seated at Duty Office desk
     if (sprSemDesk.complete && sprSemDesk.naturalWidth) {
       ctx.save();
       const breath = 1 + Math.sin(now * 0.0022) * 0.012;
       const penWiggle = Math.sin(now * 0.0085) * 0.022;
       ctx.translate(sem.x, sem.y);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-      ctx.beginPath();
-      ctx.ellipse(4, -5, 22, 18, 0.25, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(4, -5, 22, 18, 0.25, 0, Math.PI * 2); ctx.fill();
 
       ctx.rotate((194 * Math.PI) / 180 + penWiggle);
       const sw = 52 * breath;
@@ -437,40 +492,54 @@ window.OtdelGame = (() => {
       ctx.drawImage(sprSemDesk, -sw / 2, -sh / 2, sw, sh);
       ctx.restore();
 
-      // Subtle breathing objective dot above Semyonych until talked to
       if (player.indoors && !sem.talked) {
         const pulse = 0.55 + Math.sin(now * 0.005) * 0.35;
         ctx.fillStyle = `rgba(255, 226, 165, ${pulse.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(sem.x, sem.y - 34, 3.5, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(sem.x, sem.y - 34, 3.5, 0, Math.PI * 2); ctx.fill();
       }
     }
 
-    // Maks (Player)
+    // Maks (Player) with real 4-phase walk animation (stepL -> idle -> stepR -> idle)
     ctx.save();
     ctx.translate(player.x, player.y);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
-    ctx.beginPath();
-    ctx.ellipse(3, 4.5, 18, 16, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(3, 4.5, 18, 16, 0, 0, Math.PI * 2); ctx.fill();
 
     ctx.rotate(player.angle + Math.PI / 2);
 
-    const stride = Math.sin(player.walkCycle) * 6.5;
-    if (Math.abs(stride) > 0.9) {
-      ctx.fillStyle = 'rgba(18, 21, 26, 0.85)';
-      ctx.beginPath(); ctx.ellipse(-6.5, stride, 3.6, 5.4, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(6.5, -stride, 3.6, 5.4, 0, 0, Math.PI * 2); ctx.fill();
+    let activeSpr = sprMaksIdle;
+    if (player.flashlight) {
+      activeSpr = sprMaksFlash;
+      if (player.isMoving) ctx.rotate(Math.sin(player.walkDist * 0.12) * 0.05);
+    } else if (player.isMoving) {
+      // 4-phase crisp Hotline Miami / Door Kickers 2 stride cycle driven by real distance walked!
+      const phase = Math.floor(player.walkDist / 26) % 4;
+      if (phase === 0) activeSpr = sprMaksStepL;
+      else if (phase === 2) activeSpr = sprMaksStepR;
+      else activeSpr = sprMaksIdle;
     }
 
-    ctx.rotate(Math.sin(player.walkCycle) * 0.048);
-    const activeSpr = player.flashlight ? sprMaksFlash : sprMaksWalk;
     if (activeSpr.complete && activeSpr.naturalWidth) {
-      const sz = 64;
+      const sz = 66;
       ctx.drawImage(activeSpr, -sz / 2, -sz / 2, sz, sz);
     }
     ctx.restore();
+
+    // 2.5D Parallax Elevated UAZ-469 Roof + Beacon (pops into real 3D volume as camera moves!)
+    const uazCX = 312, uazCY = 598;
+    const pOffX = Math.max(-14, Math.min(14, (uazCX - clampedCamX) * 0.048));
+    const pOffY = Math.max(-12, Math.min(12, (uazCY - clampedCamY) * 0.048));
+    if (sprUazRoof.complete && sprUazRoof.naturalWidth) {
+      ctx.save();
+      // Subtle cast shadow under elevated roof
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.beginPath();
+      ctx.roundRect(220 + pOffX * 0.3, 538 + pOffY * 0.3, 184, 120, 12);
+      ctx.fill();
+      // Elevated roof sprite
+      ctx.drawImage(sprUazRoof, 218 + pOffX, 536 + pOffY, 188, 124);
+      ctx.restore();
+    }
 
     // Unified Interior Darkness (when Maks is outside)
     if (interiorDark > 0.008) {
@@ -478,7 +547,7 @@ window.OtdelGame = (() => {
       ctx.fillRect(BLDG.x, BLDG.y, BLDG.w, BLDG.h);
     }
 
-    // Subtle Exterior Dimming (when Maks is inside, keeping focus on the lit outpost)
+    // Subtle Exterior Dimming (when Maks is inside)
     if (exteriorDark > 0.008) {
       ctx.fillStyle = `rgba(3, 5, 10, ${exteriorDark.toFixed(3)})`;
       ctx.fillRect(0, 0, BLDG.x, MAP_H);
@@ -487,52 +556,65 @@ window.OtdelGame = (() => {
       ctx.fillRect(BLDG.x + BLDG.w, BLDG.y, MAP_W - (BLDG.x + BLDG.w), BLDG.h);
     }
 
-    // Soft Feathered Volumetric Flashlight Beam (no harsh triangle edges!)
+    // TRUE Raycasted Volumetric Flashlight Cone (originates straight from lens & stops at brick walls!)
     if (player.flashlight) {
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const fx = player.x + Math.cos(player.angle) * 20 + Math.cos(player.angle - Math.PI / 2) * 11;
-      const fy = player.y + Math.sin(player.angle) * 20 + Math.sin(player.angle - Math.PI / 2) * 11;
+      const fx = player.x + Math.cos(player.angle) * 21 + Math.cos(player.angle - Math.PI / 2) * 10;
+      const fy = player.y + Math.sin(player.angle) * 21 + Math.sin(player.angle - Math.PI / 2) * 10;
+      const maxDist = 215;
+      const halfSpread = 0.44; // ~25 deg each side
+      const steps = 34;
 
-      // Warm lens hotspot right at flashlight head
-      const lens = ctx.createRadialGradient(fx, fy, 1, fx, fy, 20);
-      lens.addColorStop(0, 'rgba(255, 250, 230, 0.65)');
-      lens.addColorStop(0.5, 'rgba(255, 234, 185, 0.22)');
+      // Build raycasted visibility polygon
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      for (let i = 0; i <= steps; i++) {
+        const a = player.angle - halfSpread + (i / steps) * (halfSpread * 2);
+        const d = castLightRay(fx, fy, a, maxDist);
+        ctx.lineTo(fx + Math.cos(a) * d, fy + Math.sin(a) * d);
+      }
+      ctx.closePath();
+      ctx.clip();
+
+      ctx.globalCompositeOperation = 'lighter';
+
+      // Soft outer volumetric fan (drawn via layered soft radial beams so side edges feather smoothly!)
+      const fanSteps = 9;
+      for (let k = 0; k < fanSteps; k++) {
+        const frac = k / (fanSteps - 1); // 0 = widest/dimmest, 1 = narrowest/brightest core
+        const spread = halfSpread * (1.0 - frac * 0.65);
+        const dist = maxDist * (0.85 + frac * 0.15);
+        const alpha = 0.045 + frac * 0.025;
+        const grad = ctx.createRadialGradient(fx, fy, 2, fx, fy, dist);
+        grad.addColorStop(0, `rgba(255, 248, 226, ${(alpha * 2.2).toFixed(3)})`);
+        grad.addColorStop(0.28, `rgba(255, 238, 198, ${(alpha * 1.4).toFixed(3)})`);
+        grad.addColorStop(0.68, `rgba(245, 224, 178, ${(alpha * 0.55).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy);
+        ctx.arc(fx, fy, dist, player.angle - spread, player.angle + spread);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Bright tight lens flare right at flashlight head
+      const lens = ctx.createRadialGradient(fx, fy, 0.5, fx, fy, 18);
+      lens.addColorStop(0, 'rgba(255, 252, 238, 0.72)');
+      lens.addColorStop(0.45, 'rgba(255, 236, 185, 0.25)');
       lens.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = lens;
-      ctx.beginPath(); ctx.arc(fx, fy, 20, 0, Math.PI * 2); ctx.fill();
-
-      // Multi-layer feathered elliptical beam (soft outer halo + focused warm core)
-      ctx.translate(fx, fy);
-      ctx.rotate(player.angle);
-
-      const outer = ctx.createRadialGradient(78, 0, 8, 86, 0, 108);
-      outer.addColorStop(0, 'rgba(255, 240, 200, 0.22)');
-      outer.addColorStop(0.5, 'rgba(240, 224, 185, 0.09)');
-      outer.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = outer;
-      ctx.beginPath();
-      ctx.ellipse(86, 0, 102, 54, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      const inner = ctx.createRadialGradient(54, 0, 4, 62, 0, 72);
-      inner.addColorStop(0, 'rgba(255, 246, 220, 0.30)');
-      inner.addColorStop(0.55, 'rgba(255, 236, 190, 0.10)');
-      inner.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = inner;
-      ctx.beginPath();
-      ctx.ellipse(62, 0, 72, 30, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(fx, fy, 18, 0, Math.PI * 2); ctx.fill();
 
       ctx.restore();
     }
 
-    // Live Outdoor Lighting: UAZ Rotating Blue Beacon
+    // Live Outdoor Lighting: Rotating Blue Beacon mounted on 2.5D elevated UAZ roof!
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const rot = (now * 0.0068) % (Math.PI * 2);
     const bluePeak = 0.18 + Math.pow(Math.max(0, Math.sin(rot)), 4) * 0.82;
-    const bx = 348, by = 578;
+    const bx = 348 + pOffX, by = 578 + pOffY;
     const bCore = ctx.createRadialGradient(bx, by, 1, bx, by, 26);
     bCore.addColorStop(0, `rgba(225, 246, 255, ${(0.9 * bluePeak).toFixed(2)})`);
     bCore.addColorStop(0.4, `rgba(50, 155, 255, ${(0.6 * bluePeak).toFixed(2)})`);
@@ -578,17 +660,12 @@ window.OtdelGame = (() => {
       ctx.save();
       ctx.strokeStyle = 'rgba(232, 229, 220, 0.20)';
       ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.arc(joy.sx, joy.sy, 44, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(joy.sx, joy.sy, 44, 0, Math.PI * 2); ctx.stroke();
 
       ctx.fillStyle = 'rgba(232, 229, 220, 0.26)';
       ctx.strokeStyle = 'rgba(232, 229, 220, 0.42)';
       ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(joy.cx, joy.cy, 17, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(joy.cx, joy.cy, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.restore();
     }
 
@@ -636,9 +713,7 @@ window.OtdelGame = (() => {
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-    hudActionBtn.addEventListener('click', () => {
-      if (activePrompt) activePrompt.run();
-    });
+    hudActionBtn.addEventListener('click', () => { if (activePrompt) activePrompt.run(); });
     hudFlashBtn.addEventListener('click', toggleFlash);
     document.getElementById('dlgNext').addEventListener('click', advanceDialogue);
     document.getElementById('hudMenuBtn').addEventListener('click', stop);
@@ -665,6 +740,7 @@ window.OtdelGame = (() => {
     interiorDark = 0.85;
     exteriorDark = 0.0;
     player.x = 508; player.y = 552; player.angle = 0;
+    player.walkDist = 0; player.isMoving = false;
     player.flashlight = false; player.wetSteps = 8; player.indoors = false;
     hudFlashBtn.classList.remove('on');
     enteredOutpost = false;
