@@ -3,82 +3,107 @@ window.OtdelGame = (() => {
   const MAP_H = 960;
 
   let running = false;
+  let paused = false;
   let rafId = null;
   let canvas, ctx, W = 0, H = 0;
 
-  // Assets
+  // Assets (preloaded cleanly before game reveals!)
   const mapImg = new Image();
   const sprMaksIdle = new Image();
   const sprMaksStepL = new Image();
   const sprMaksStepR = new Image();
   const sprMaksFlash = new Image();
   const sprSemDesk = new Image();
+  const sprZina = new Image();
   const sprDoorWood = new Image();
   const sprDoorMetal = new Image();
   const sprCellBarsTop = new Image();
-  let assetsLoaded = false;
+  let assetsReady = false;
 
-  function loadAssets() {
-    if (assetsLoaded) return;
-    assetsLoaded = true;
-    mapImg.src = './assets/ch1_map.jpg?v=11';
-    sprMaksIdle.src = './assets/sprites/maks_walk.png?v=8';
-    sprMaksStepL.src = './assets/sprites/maks_step_l.png?v=10';
-    sprMaksStepR.src = './assets/sprites/maks_step_r.png?v=10';
-    sprMaksFlash.src = './assets/sprites/maks_flash.png?v=8';
-    sprSemDesk.src = './assets/sprites/semenych_desk.png?v=8';
-    sprDoorWood.src = './assets/sprites/door_wood.png?v=14';
-    sprDoorMetal.src = './assets/sprites/door_metal.png?v=14';
-    sprCellBarsTop.src = './assets/sprites/cell_bars_top.png?v=14';
-  }
-
-  // Pixel-verified structural walls on 2360x960 map
-  const WALLS = [
-    { x: 1228, y: 0,   w: 1112, h: 30 },   // Top outer
-    { x: 1228, y: 862, w: 1112, h: 36 },   // Bottom outer
-    { x: 1228, y: 0,   w: 32,   h: 668 },  // Left outer above front door
-    { x: 1228, y: 764, w: 32,   h: 134 },  // Left outer below front door
-    { x: 2308, y: 0,   w: 32,   h: 898 },  // Right outer
-
-    { x: 1254, y: 472, w: 412, h: 102 },   // Duty <-> Reception left
-    { x: 1788, y: 472, w: 520, h: 36 },    // Upper <-> Lower right
-    { x: 1788, y: 508, w: 200, h: 68 },    // Brick face reception right
-    { x: 1852, y: 28,  w: 34,  h: 364 },   // Duty <-> Cell above doorway
-    { x: 1852, y: 464, w: 34,  h: 14 },    // Duty <-> Cell below doorway
-    { x: 1988, y: 508, w: 34,  h: 176 },   // Reception <-> Utility above doorway
-    { x: 1988, y: 778, w: 34,  h: 86 }     // Reception <-> Utility below doorway
+  const ASSET_LIST = [
+    [mapImg, './assets/ch1_map.jpg?v=11'],
+    [sprMaksIdle, './assets/sprites/maks_walk.png?v=8'],
+    [sprMaksStepL, './assets/sprites/maks_step_l.png?v=10'],
+    [sprMaksStepR, './assets/sprites/maks_step_r.png?v=10'],
+    [sprMaksFlash, './assets/sprites/maks_flash.png?v=8'],
+    [sprSemDesk, './assets/sprites/semenych_desk.png?v=8'],
+    [sprZina, './assets/sprites/zinaida_topdown.png?v=16'],
+    [sprDoorWood, './assets/sprites/door_wood.png?v=14'],
+    [sprDoorMetal, './assets/sprites/door_metal.png?v=14'],
+    [sprCellBarsTop, './assets/sprites/cell_bars_top.png?v=14']
   ];
 
-  // Solid props
+  function preloadAssets(onProgress, onDone) {
+    if (assetsReady) {
+      onProgress(1);
+      onDone();
+      return;
+    }
+    let done = 0;
+    const total = ASSET_LIST.length;
+    const tick = () => {
+      done++;
+      onProgress(done / total);
+      if (done >= total) {
+        assetsReady = true;
+        onDone();
+      }
+    };
+    ASSET_LIST.forEach(([img, url]) => {
+      img.onload = () => {
+        if (img.decode) img.decode().catch(() => {}).finally(tick);
+        else tick();
+      };
+      img.onerror = tick;
+      img.src = url;
+    });
+  }
+
+  // Pixel-verified structural walls
+  const WALLS = [
+    { x: 1228, y: 0,   w: 1112, h: 30 },
+    { x: 1228, y: 862, w: 1112, h: 36 },
+    { x: 1228, y: 0,   w: 32,   h: 668 },
+    { x: 1228, y: 764, w: 32,   h: 134 },
+    { x: 2308, y: 0,   w: 32,   h: 898 },
+
+    { x: 1254, y: 472, w: 412, h: 102 },
+    { x: 1788, y: 472, w: 520, h: 36 },
+    { x: 1788, y: 508, w: 200, h: 68 },
+    { x: 1852, y: 28,  w: 34,  h: 364 },
+    { x: 1852, y: 464, w: 34,  h: 14 },
+    { x: 1988, y: 508, w: 34,  h: 176 },
+    { x: 1988, y: 778, w: 34,  h: 86 }
+  ];
+
   const PROPS = [
-    { x: 325, y: 662, w: 480, h: 232 },    // UAZ-469 police SUV
-    { x: 1068, y: 575, w: 165, h: 22 },    // Porch railing
+    { x: 325, y: 662, w: 480, h: 232 },
+    { x: 1068, y: 575, w: 165, h: 22 },
 
-    { x: 1272, y: 576, w: 54, h: 64 },     // Coat rack
-    { x: 1272, y: 814, w: 224, h: 44 },    // Waiting bench
-    { x: 1624, y: 724, w: 24, h: 136 },    // Low wooden divider rail
-    { x: 1748, y: 744, w: 174, h: 112 },   // Writing table + chair + bin
+    { x: 1272, y: 576, w: 54, h: 64 },
+    { x: 1272, y: 814, w: 224, h: 44 },
+    { x: 1624, y: 724, w: 24, h: 136 },
+    { x: 1748, y: 744, w: 174, h: 112 },
 
-    { x: 1270, y: 66,  w: 156, h: 98 },    // Top-left shelf
-    { x: 1630, y: 60,  w: 204, h: 114 },   // Filing cabinets
-    { x: 1776, y: 194, w: 74, h: 142 },    // Side cabinet
-    { x: 1270, y: 438, w: 218, h: 36 },    // Window counter
-    { x: 1430, y: 242, w: 226, h: 108 },   // Main Duty Desk
-    { x: 1492, y: 178, w: 80, h: 64 },     // Semyonych chair
+    { x: 1270, y: 66,  w: 156, h: 98 },
+    { x: 1630, y: 60,  w: 204, h: 114 },
+    { x: 1776, y: 194, w: 74, h: 142 },
+    { x: 1270, y: 438, w: 218, h: 36 },
+    { x: 1430, y: 242, w: 226, h: 108 },
+    { x: 1492, y: 178, w: 80, h: 64 },
 
-    { x: 1886, y: 274, w: 122, h: 64 },    // Bars left
-    { x: 2130, y: 274, w: 178, h: 64 },    // Bars right
-    { x: 1966, y: 102, w: 224, h: 74 },    // Cell bench
-    { x: 2190, y: 356, w: 94, h: 146 },    // Inspection table
+    { x: 1886, y: 274, w: 122, h: 64 },
+    { x: 2130, y: 274, w: 178, h: 64 },
+    { x: 1966, y: 102, w: 224, h: 74 },
+    { x: 2190, y: 356, w: 94, h: 146 },
 
-    { x: 2056, y: 536, w: 72, h: 66 },     // Breaker box
-    { x: 2180, y: 544, w: 92, h: 102 },    // Gear locker
-    { x: 2130, y: 794, w: 128, h: 72 }     // Generator/unit
+    { x: 2056, y: 536, w: 72, h: 66 },
+    { x: 2180, y: 544, w: 92, h: 102 },
+    { x: 2130, y: 794, w: 128, h: 72 }
   ];
 
   const SOLIDS = [...WALLS, ...PROPS];
 
-  // Doors centered cleanly inside the dark brick wall thickness
   function makeDoors() {
     return [
       { id: 'front',   name: 'Входная дверь',    x: 1244, y: 672, len: 92,  dir: 'v', swing: -1, open: false, anim: 0, kind: 'metal' },
@@ -102,7 +127,14 @@ window.OtdelGame = (() => {
     flashlight: false, wetSteps: 8, indoors: false
   };
   const cam = { x: 920, y: 710, zoom: 0.65 };
-  const sem = { x: 1536, y: 216, talked: false };
+  const sem = { x: 1536, y: 216, talked: false, reportedZina: false };
+
+  // Living Visitor NPC: Baba Zina (walks from porch -> reception -> Duty Window -> leaves after statement!)
+  const zina = {
+    state: 'hidden', // 'hidden' | 'entering' | 'waiting' | 'leaving' | 'gone'
+    x: 1080, y: 716, angle: 0, speed: 105,
+    waypoints: [], wpIdx: 0, walkPhase: 0
+  };
 
   const joy = { active: false, id: null, sx: 0, sy: 0, cx: 0, cy: 0, dx: 0, dy: 0 };
   const keys = {};
@@ -113,9 +145,12 @@ window.OtdelGame = (() => {
   }));
 
   let dlgQueue = [];
+  let onDlgDone = null;
   let activePrompt = null;
   let enteredOutpost = false;
+  let zinaTimer = null;
 
+  const hudTime = document.getElementById('hudTime');
   const hudTask = document.getElementById('hudTask');
   const hudActionBtn = document.getElementById('hudActionBtn');
   const hudFlashBtn = document.getElementById('hudFlashBtn');
@@ -124,19 +159,97 @@ window.OtdelGame = (() => {
   const dlgName = document.getElementById('dlgName');
   const dlgText = document.getElementById('dlgText');
 
-  function showDialogue(lines) {
+  const pauseOverlay = document.getElementById('pauseOverlay');
+  const pauseMainNav = document.getElementById('pauseMainNav');
+  const pauseSettings = document.getElementById('pauseSettings');
+
+  function showDialogue(lines, cb = null) {
     dlgQueue = lines.slice();
+    onDlgDone = cb;
     advanceDialogue();
   }
 
   function advanceDialogue() {
-    if (!dlgQueue.length) { dlgBar.hidden = true; return; }
+    if (!dlgQueue.length) {
+      dlgBar.hidden = true;
+      const fn = onDlgDone;
+      onDlgDone = null;
+      if (fn) fn();
+      return;
+    }
     const line = dlgQueue.shift();
     dlgPort.src = line.portrait;
     dlgName.textContent = line.name;
     dlgText.textContent = line.text;
     dlgBar.hidden = false;
     window.OtdelAudio.sfx('tap');
+  }
+
+  function spawnBabaZina() {
+    if (zina.state !== 'hidden') return;
+    zina.state = 'entering';
+    zina.x = 1095; zina.y = 716; zina.angle = 0;
+    zina.waypoints = [
+      { x: 1210, y: 716, openFront: true },
+      { x: 1385, y: 716 },
+      { x: 1412, y: 604, faceAngle: -Math.PI / 2 }
+    ];
+    zina.wpIdx = 0;
+    hudTime.textContent = '21:18';
+    hudTask.textContent = 'Подойти к окошку · Баба Зина';
+  }
+
+  function sendBabaZinaHome() {
+    zina.state = 'leaving';
+    zina.waypoints = [
+      { x: 1385, y: 716 },
+      { x: 1210, y: 716, openFront: true },
+      { x: 1020, y: 716 }
+    ];
+    zina.wpIdx = 0;
+    hudTime.textContent = '21:22';
+    hudTask.textContent = 'Доложить Семёнычу о заявлении';
+  }
+
+  function updateZina(dt) {
+    if (zina.state !== 'entering' && zina.state !== 'leaving') return;
+    const wp = zina.waypoints[zina.wpIdx];
+    if (!wp) return;
+
+    if (wp.openFront) {
+      const front = doors.find((d) => d.id === 'front');
+      if (front && !front.open) {
+        front.open = true;
+        window.OtdelAudio.sfx('door');
+      }
+    }
+
+    const dx = wp.x - zina.x;
+    const dy = wp.y - zina.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 8) {
+      zina.x = wp.x; zina.y = wp.y;
+      if (typeof wp.faceAngle === 'number') zina.angle = wp.faceAngle;
+      zina.wpIdx++;
+      if (zina.wpIdx >= zina.waypoints.length) {
+        if (zina.state === 'entering') {
+          zina.state = 'waiting';
+          const front = doors.find((d) => d.id === 'front');
+          if (front && front.open) { front.open = false; window.OtdelAudio.sfx('door'); }
+        } else {
+          zina.state = 'gone';
+          const front = doors.find((d) => d.id === 'front');
+          if (front && front.open) { front.open = false; window.OtdelAudio.sfx('door'); }
+        }
+      }
+      return;
+    }
+
+    const step = Math.min(dist, zina.speed * dt);
+    zina.x += (dx / dist) * step;
+    zina.y += (dy / dist) * step;
+    zina.angle = angleLerp(zina.angle, Math.atan2(dy, dx), dt * 8);
+    zina.walkPhase += step * 0.06;
   }
 
   function isInsideBuilding(x, y) {
@@ -219,47 +332,95 @@ window.OtdelGame = (() => {
       }
     }
 
+    // Semyonych in Duty Office
     const distSem = Math.hypot(player.x - 1540, player.y - 380);
     if (distSem < 130 && player.indoors && player.y < 480 && player.x < 1850) {
-      best = {
-        label: 'Поговорить · Семёныч',
-        run: () => {
-          sem.talked = true;
-          hudTask.textContent = 'Осмотреть отдел · Окошко, КПЗ, подсобка';
-          showDialogue([
-            {
-              name: 'Семёныч',
-              portrait: './assets/portraits/semenych.jpg',
-              text: 'О, явился, Макс. Промок насквозь, небось? Закрывай дверь, а то с улицы опять сыростью тянет.'
-            },
-            {
+      if (zina.state === 'leaving' || zina.state === 'gone') {
+        best = {
+          label: 'Доложить · Семёныч',
+          run: () => {
+            sem.reportedZina = true;
+            hudTask.textContent = 'Смена 1 · Улика №7 записана в дело';
+            showDialogue([
+              {
+                name: 'Макс',
+                portrait: './assets/portraits/maks.png',
+                text: 'Семёныч, принял заявление от Бабы Зины. Опять тот тип в дождевике — на связке ключей была медная бирка с номером «7».'
+              },
+              {
+                name: 'Семёныч',
+                portrait: './assets/portraits/semenych.jpg',
+                text: 'Бирка №7? Хм… Не нравится мне это. Заноси в журнал — дело о «Ключнике» официально открыто. Скоро к нам ещё двое подойдут, будь начеку.'
+              }
+            ]);
+          }
+        };
+      } else {
+        best = {
+          label: 'Поговорить · Семёныч',
+          run: () => {
+            const firstTalk = !sem.talked;
+            sem.talked = true;
+            showDialogue([
+              {
+                name: 'Семёныч',
+                portrait: './assets/portraits/semenych.jpg',
+                text: 'О, явился, Макс. Промок насквозь, небось? Закрывай дверь, а то с улицы опять сыростью тянет.'
+              },
+              {
+                name: 'Макс',
+                portrait: './assets/portraits/maks.png',
+                text: 'Льёт как из ведра, Семёныч. УАЗ у крыльца оставил. Спокойно пока на районе?'
+              },
+              {
+                name: 'Семёныч',
+                portrait: './assets/portraits/semenych.jpg',
+                text: 'Тихо, да не совсем. Баба Зина вот-вот подойдёт с заявлением — прими её у окошка дежурной части, как зайдёт.'
+              }
+            ], () => {
+              if (firstTalk) {
+                hudTask.textContent = 'Ждать посетителя у окошка';
+                clearTimeout(zinaTimer);
+                zinaTimer = setTimeout(() => { if (running) spawnBabaZina(); }, 1800);
+              }
+            });
+          }
+        };
+      }
+    }
+
+    // Duty Window (from inside Duty Office!)
+    if (player.indoors && player.y < 480 && Math.hypot(player.x - 1405, player.y - 420) < 100) {
+      if (zina.state === 'waiting') {
+        best = {
+          label: 'Окошко · Баба Зина',
+          run: () => {
+            joy.active = false; joy.dx = 0; joy.dy = 0;
+            window.OtdelBooth.openBabaZina({
+              onComplete: () => {
+                sendBabaZinaHome();
+              },
+              onClose: () => {}
+            });
+          }
+        };
+      } else {
+        best = {
+          label: 'Окошко дежурной части',
+          run: () => {
+            showDialogue([{
               name: 'Макс',
               portrait: './assets/portraits/maks.png',
-              text: 'Льёт как из ведра, Семёныч. УАЗ у крыльца оставил. Спокойно пока на районе?'
-            },
-            {
-              name: 'Семёныч',
-              portrait: './assets/portraits/semenych.jpg',
-              text: 'Тихо, да не совсем. Баба Зина уже звонила — говорит, возле подвалов опять мужик с ключами крутился. Осмотри КПЗ и щиток в подсобке, скоро первые посетители подойдут.'
-            }
-          ]);
-        }
-      };
+              text: zina.state === 'entering'
+                ? 'Вижу Бабу Зину в приёмной — сейчас подойдёт к стеклу.'
+                : 'В приёмной пока никого нет. Как только подойдёт гражданин — примем через это окошко.'
+            }]);
+          }
+        };
+      }
     }
 
-    if (player.indoors && player.y < 480 && Math.hypot(player.x - 1405, player.y - 420) < 92) {
-      best = {
-        label: 'Окошко дежурной части',
-        run: () => {
-          showDialogue([{
-            name: 'Макс',
-            portrait: './assets/portraits/maks.png',
-            text: 'В приёмной пока никого нет. Как только подойдёт гражданин — проверим документы через это окошко.'
-          }]);
-        }
-      };
-    }
-
+    // Utility Breaker Box
     if (player.indoors && player.x > 2010 && Math.hypot(player.x - 2090, player.y - 620) < 92) {
       best = {
         label: 'Осмотреть электрощиток',
@@ -293,20 +454,21 @@ window.OtdelGame = (() => {
     return cur + diff * Math.min(1, factor);
   }
 
+  // Fixed door placement: strictly inside [0..d.len] + 82 deg max swing -> ZERO clipping into brick walls!
   function drawArtDoor(d) {
     ctx.save();
     ctx.translate(d.x, d.y);
     const baseAngle = d.dir === 'v' ? Math.PI / 2 : 0;
-    const openAngle = baseAngle + easeOutCubic(d.anim) * (Math.PI * 0.48) * d.swing;
+    const openAngle = baseAngle + easeOutCubic(d.anim) * (Math.PI * 0.45) * d.swing;
     ctx.rotate(openAngle);
 
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
-    ctx.fillRect(2, 2, d.len - 2, 11);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.fillRect(1, 2, d.len - 2, 10);
 
     const img = d.kind === 'wood' ? sprDoorWood : sprDoorMetal;
     if (img.complete && img.naturalWidth) {
-      const dh = Math.max(24, d.len * (img.naturalHeight / img.naturalWidth) * 1.45);
-      ctx.drawImage(img, -3, -dh / 2, d.len + 6, dh);
+      const dh = Math.max(22, d.len * (img.naturalHeight / img.naturalWidth) * 1.35);
+      ctx.drawImage(img, 0, -dh / 2, d.len, dh);
     } else {
       ctx.fillStyle = d.kind === 'wood' ? '#4a3424' : '#2c343d';
       ctx.fillRect(0, -5, d.len, 10);
@@ -320,82 +482,85 @@ window.OtdelGame = (() => {
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
 
-    // 1. Weighted Movement + Grounded Natural Human Turn Speed (no spinning top!)
-    let mx = joy.dx, my = joy.dy;
-    if (keys.KeyW || keys.ArrowUp) my -= 1;
-    if (keys.KeyS || keys.ArrowDown) my += 1;
-    if (keys.KeyA || keys.ArrowLeft) mx -= 1;
-    if (keys.KeyD || keys.ArrowRight) mx += 1;
-    const mag = Math.hypot(mx, my);
+    const inputBlocked = paused || !dlgBar.hidden || window.OtdelBooth.isOpen();
 
-    let targetVx = 0, targetVy = 0;
-    if (mag > 0.08 && dlgBar.hidden) {
-      const clamped = Math.min(1, mag);
-      targetVx = (mx / mag) * clamped * player.speed;
-      targetVy = (my / mag) * clamped * player.speed;
-      const inputAngle = Math.atan2(targetVy, targetVx);
-      // Grounded natural turn speed (~7.2 instead of snappy 15!)
-      player.angle = angleLerp(player.angle, inputAngle, dt * 7.2);
-    }
+    if (!paused) {
+      // 1. Movement
+      let mx = joy.dx, my = joy.dy;
+      if (keys.KeyW || keys.ArrowUp) my -= 1;
+      if (keys.KeyS || keys.ArrowDown) my += 1;
+      if (keys.KeyA || keys.ArrowLeft) mx -= 1;
+      if (keys.KeyD || keys.ArrowRight) mx += 1;
+      const mag = Math.hypot(mx, my);
 
-    const accel = (targetVx !== 0 || targetVy !== 0) ? 11.5 : 9.5;
-    player.vx += (targetVx - player.vx) * Math.min(1, dt * accel);
-    player.vy += (targetVy - player.vy) * Math.min(1, dt * accel);
+      let targetVx = 0, targetVy = 0;
+      if (mag > 0.08 && !inputBlocked) {
+        const clamped = Math.min(1, mag);
+        targetVx = (mx / mag) * clamped * player.speed;
+        targetVy = (my / mag) * clamped * player.speed;
+        player.angle = angleLerp(player.angle, Math.atan2(targetVy, targetVx), dt * 7.2);
+      }
 
-    const oldX = player.x, oldY = player.y;
-    if (!isBlocked(player.x + player.vx * dt, player.y, player.r)) player.x += player.vx * dt;
-    else player.vx *= 0.2;
-    if (!isBlocked(player.x, player.y + player.vy * dt, player.r)) player.y += player.vy * dt;
-    else player.vy *= 0.2;
+      const accel = (targetVx !== 0 || targetVy !== 0) ? 11.5 : 9.5;
+      player.vx += (targetVx - player.vx) * Math.min(1, dt * accel);
+      player.vy += (targetVy - player.vy) * Math.min(1, dt * accel);
 
-    const moved = Math.hypot(player.x - oldX, player.y - oldY);
-    player.spdNorm = Math.min(1, (moved / Math.max(0.001, dt)) / player.speed);
-    player.walkDist += moved;
+      const oldX = player.x, oldY = player.y;
+      if (!isBlocked(player.x + player.vx * dt, player.y, player.r)) player.x += player.vx * dt;
+      else player.vx *= 0.2;
+      if (!isBlocked(player.x, player.y + player.vy * dt, player.r)) player.y += player.vy * dt;
+      else player.vy *= 0.2;
 
-    if (player.spdNorm > 0.16) {
-      const stepIdx = Math.floor(player.walkDist / 84);
-      if (stepIdx !== player.lastStepIdx) {
-        player.lastStepIdx = stepIdx;
-        window.OtdelAudio.sfx(player.indoors ? 'footstep_in' : 'footstep_out');
-        if (!player.indoors) {
-          player.wetSteps = 7;
-        } else if (player.wetSteps > 0) {
-          player.wetSteps--;
-          footprints.push({
-            x: player.x + (Math.random() - 0.5) * 8,
-            y: player.y + (Math.random() - 0.5) * 8,
-            a: player.angle, life: 1.0
-          });
+      const moved = Math.hypot(player.x - oldX, player.y - oldY);
+      player.spdNorm = Math.min(1, (moved / Math.max(0.001, dt)) / player.speed);
+      player.walkDist += moved;
+
+      if (player.spdNorm > 0.16) {
+        const stepIdx = Math.floor(player.walkDist / 84);
+        if (stepIdx !== player.lastStepIdx) {
+          player.lastStepIdx = stepIdx;
+          window.OtdelAudio.sfx(player.indoors ? 'footstep_in' : 'footstep_out');
+          if (!player.indoors) {
+            player.wetSteps = 7;
+          } else if (player.wetSteps > 0) {
+            player.wetSteps--;
+            footprints.push({
+              x: player.x + (Math.random() - 0.5) * 8,
+              y: player.y + (Math.random() - 0.5) * 8,
+              a: player.angle, life: 1.0
+            });
+          }
         }
       }
-    }
 
-    // 2. Indoor / Outdoor state + Lighting
-    const insideNow = isInsideBuilding(player.x, player.y);
-    if (insideNow !== player.indoors) {
-      player.indoors = insideNow;
-      window.OtdelAudio.setIndoors(insideNow);
-      if (insideNow && !enteredOutpost) {
-        enteredOutpost = true;
-        hudTask.textContent = 'Поговорить с Семёнычем в дежурке';
+      updateZina(dt);
+
+      const insideNow = isInsideBuilding(player.x, player.y);
+      if (insideNow !== player.indoors) {
+        player.indoors = insideNow;
+        window.OtdelAudio.setIndoors(insideNow);
+        if (insideNow && !enteredOutpost) {
+          enteredOutpost = true;
+          hudTask.textContent = 'Поговорить с Семёнычем в дежурке';
+        }
+      }
+
+      interiorDark += ((player.indoors ? 0.0 : 0.85) - interiorDark) * Math.min(1, dt * 7.0);
+      exteriorDark += ((player.indoors ? 0.45 : 0.0) - exteriorDark) * Math.min(1, dt * 6.0);
+
+      for (const d of doors) {
+        const tgt = d.open ? 1 : 0;
+        const spd = d.kind === 'bars' ? 5.5 : 7.8;
+        d.anim += (tgt - d.anim) * Math.min(1, dt * spd);
+      }
+
+      for (let i = footprints.length - 1; i >= 0; i--) {
+        footprints[i].life -= dt * 0.14;
+        if (footprints[i].life <= 0) footprints.splice(i, 1);
       }
     }
 
-    interiorDark += ((player.indoors ? 0.0 : 0.85) - interiorDark) * Math.min(1, dt * 7.0);
-    exteriorDark += ((player.indoors ? 0.45 : 0.0) - exteriorDark) * Math.min(1, dt * 6.0);
-
-    for (const d of doors) {
-      const tgt = d.open ? 1 : 0;
-      const spd = d.kind === 'bars' ? 5.5 : 7.8;
-      d.anim += (tgt - d.anim) * Math.min(1, dt * spd);
-    }
-
-    for (let i = footprints.length - 1; i >= 0; i--) {
-      footprints[i].life -= dt * 0.14;
-      if (footprints[i].life <= 0) footprints.splice(i, 1);
-    }
-
-    activePrompt = dlgBar.hidden ? findNearbyAction() : null;
+    activePrompt = !inputBlocked ? findNearbyAction() : null;
     if (activePrompt) {
       hudActionBtn.textContent = activePrompt.label;
       hudActionBtn.hidden = false;
@@ -412,7 +577,7 @@ window.OtdelGame = (() => {
     const clampedCamX = MAP_W > halfW * 2 ? Math.max(halfW, Math.min(MAP_W - halfW, cam.x)) : MAP_W / 2;
     const clampedCamY = MAP_H > halfH * 2 ? Math.max(halfH, Math.min(MAP_H - halfH, cam.y)) : MAP_H / 2;
 
-    // 3. RENDER WORLD
+    // RENDER WORLD
     ctx.fillStyle = '#040609';
     ctx.fillRect(0, 0, W, H);
 
@@ -473,20 +638,40 @@ window.OtdelGame = (() => {
       ctx.drawImage(sprSemDesk, -sw / 2, -sh / 2, sw, sh);
       ctx.restore();
 
-      if (player.indoors && !sem.talked) {
+      const needSem = player.indoors && (!sem.talked || ((zina.state === 'leaving' || zina.state === 'gone') && !sem.reportedZina));
+      if (needSem) {
         const pulse = 0.55 + Math.sin(now * 0.005) * 0.35;
         ctx.fillStyle = `rgba(255, 226, 165, ${pulse.toFixed(2)})`;
         ctx.beginPath(); ctx.arc(sem.x, sem.y - 52, 5.5, 0, Math.PI * 2); ctx.fill();
       }
     }
 
-    // Single exact renderAngle shared by Maks AND Flashlight -> ZERO lag on fast turns!
+    // Baba Zina NPC in reception / porch
+    if (zina.state !== 'hidden' && zina.state !== 'gone' && sprZina.complete && sprZina.naturalWidth) {
+      ctx.save();
+      ctx.translate(zina.x, zina.y);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.beginPath(); ctx.ellipse(4, 6, 25, 22, 0, 0, Math.PI * 2); ctx.fill();
+      const zSway = (zina.state === 'entering' || zina.state === 'leaving') ? Math.sin(zina.walkPhase) * 0.06 : 0;
+      ctx.rotate(zina.angle + Math.PI / 2 + zSway);
+      const zsz = 94;
+      ctx.drawImage(sprZina, -zsz / 2, -zsz / 2, zsz, zsz);
+      ctx.restore();
+
+      // Objective pulse at the Duty Window when Baba Zina is waiting!
+      if (zina.state === 'waiting') {
+        const pulse = 0.55 + Math.sin(now * 0.006) * 0.35;
+        ctx.fillStyle = `rgba(255, 226, 165, ${pulse.toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(1408, 456, 6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Maks
     const walkSway = player.spdNorm > 0.12
       ? Math.sin((player.walkDist / 42) * Math.PI * 0.5) * (player.flashlight ? 0.025 : 0.042) * player.spdNorm
       : 0;
     const renderAngle = player.angle + walkSway;
 
-    // Maks (real hand-painted sprites: maks_step_l / maks_walk / maks_step_r / maks_flash — ZERO sausage ovals!)
     ctx.save();
     ctx.translate(player.x, player.y);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
@@ -509,7 +694,6 @@ window.OtdelGame = (() => {
     }
     ctx.restore();
 
-    // Overhead Holding Cell Iron Bars drawn OVER Maks
     if (sprCellBarsTop.complete && sprCellBarsTop.naturalWidth) {
       ctx.drawImage(sprCellBarsTop, 1886, 36);
     }
@@ -527,7 +711,6 @@ window.OtdelGame = (() => {
       ctx.fillRect(BLDG.x + BLDG.w, BLDG.y, MAP_W - (BLDG.x + BLDG.w), BLDG.h);
     }
 
-    // Soft Natural Raycasted Flashlight locked 100% to renderAngle (ZERO lag, softer non-blinding warm glow!)
     if (player.flashlight) {
       ctx.save();
       const fx = player.x + Math.cos(renderAngle) * 38 + Math.cos(renderAngle - Math.PI / 2) * 30;
@@ -553,7 +736,6 @@ window.OtdelGame = (() => {
         const frac = k / (fanSteps - 1);
         const spread = halfSpread * (1.0 - frac * 0.65);
         const dist = maxDist * (0.85 + frac * 0.15);
-        // Softer, atmospheric warm beam (~40% gentler so it never blows out lit rooms to pure white)
         const alpha = 0.024 + frac * 0.015;
         const grad = ctx.createRadialGradient(fx, fy, 4, fx, fy, dist);
         grad.addColorStop(0, `rgba(255, 244, 214, ${(alpha * 2.0).toFixed(3)})`);
@@ -607,10 +789,12 @@ window.OtdelGame = (() => {
       ctx.lineWidth = 1.4;
       ctx.lineCap = 'round';
       for (const rd of rainDrops) {
-        rd.y += rd.spd * dt;
-        rd.x -= rd.spd * 0.14 * dt;
-        if (rd.y > MAP_H) { rd.y = -25; rd.x = Math.random() * 1300; }
-        if (rd.x < 0) rd.x += 1300;
+        if (!paused) {
+          rd.y += rd.spd * dt;
+          rd.x -= rd.spd * 0.14 * dt;
+          if (rd.y > MAP_H) { rd.y = -25; rd.x = Math.random() * 1300; }
+          if (rd.x < 0) rd.x += 1300;
+        }
         ctx.beginPath();
         ctx.moveTo(rd.x, rd.y);
         ctx.lineTo(rd.x - rd.len * 0.14, rd.y + rd.len);
@@ -621,7 +805,7 @@ window.OtdelGame = (() => {
 
     ctx.restore();
 
-    if (joy.active) {
+    if (joy.active && !inputBlocked) {
       ctx.save();
       ctx.strokeStyle = 'rgba(232, 229, 220, 0.20)';
       ctx.lineWidth = 1.25;
@@ -637,9 +821,93 @@ window.OtdelGame = (() => {
     rafId = requestAnimationFrame(loop);
   }
 
+  // Pause Menu Logic
+  function openPause() {
+    if (!running || window.OtdelBooth.isOpen()) return;
+    paused = true;
+    joy.active = false; joy.dx = 0; joy.dy = 0;
+    pauseSettings.hidden = true;
+    pauseMainNav.hidden = false;
+    pauseOverlay.hidden = false;
+    window.OtdelAudio.sfx('tap');
+  }
+
+  function resumeGame() {
+    paused = false;
+    pauseOverlay.hidden = true;
+    lastT = performance.now();
+    window.OtdelAudio.sfx('back');
+  }
+
+  function renderPauseSettings() {
+    const c = window.OtdelScene.cfg;
+    const mPct = Math.round((window.OtdelAudio.getMusicVol() / 8) * 100);
+    const rPct = Math.round((window.OtdelAudio.getRainVol() / 8) * 100);
+    const rainNames = ['Нет', 'Морось', 'Ливень'];
+    pauseSettings.innerHTML = `
+      <div class="opt-row">
+        <span class="opt-label">Музыка</span>
+        <div class="opt-stepper">
+          <button class="step-arrow" id="pmDown">◀</button>
+          <span class="step-val">${mPct}%</span>
+          <button class="step-arrow" id="pmUp">▶</button>
+        </div>
+      </div>
+      <div class="opt-row">
+        <span class="opt-label">Звук дождя</span>
+        <div class="opt-stepper">
+          <button class="step-arrow" id="prDown">◀</button>
+          <span class="step-val">${rPct}%</span>
+          <button class="step-arrow" id="prUp">▶</button>
+        </div>
+      </div>
+      <div class="opt-row">
+        <span class="opt-label">Погода</span>
+        <div class="opt-stepper">
+          <button class="step-arrow" id="pwDown">◀</button>
+          <span class="step-val">${rainNames[c.rainLevel]}</span>
+          <button class="step-arrow" id="pwUp">▶</button>
+        </div>
+      </div>
+      <button class="back-btn" id="pauseSetBack">← Назад</button>
+    `;
+    const upd = (fn) => { window.OtdelAudio.sfx('step'); fn(); renderPauseSettings(); };
+    pauseSettings.querySelector('#pmDown').addEventListener('click', () => upd(() => window.OtdelAudio.setMusicVol(window.OtdelAudio.getMusicVol() - 1)));
+    pauseSettings.querySelector('#pmUp').addEventListener('click', () => upd(() => window.OtdelAudio.setMusicVol(window.OtdelAudio.getMusicVol() + 1)));
+    pauseSettings.querySelector('#prDown').addEventListener('click', () => upd(() => window.OtdelAudio.setRainVol(window.OtdelAudio.getRainVol() - 1)));
+    pauseSettings.querySelector('#prUp').addEventListener('click', () => upd(() => window.OtdelAudio.setRainVol(window.OtdelAudio.getRainVol() + 1)));
+    pauseSettings.querySelector('#pwDown').addEventListener('click', () => upd(() => { c.rainLevel = (c.rainLevel + 2) % 3; window.OtdelAudio.setRainLevel(c.rainLevel); }));
+    pauseSettings.querySelector('#pwUp').addEventListener('click', () => upd(() => { c.rainLevel = (c.rainLevel + 1) % 3; window.OtdelAudio.setRainLevel(c.rainLevel); }));
+    pauseSettings.querySelector('#pauseSetBack').addEventListener('click', () => {
+      window.OtdelAudio.sfx('back');
+      pauseSettings.hidden = true;
+      pauseMainNav.hidden = false;
+    });
+  }
+
+  function resetShiftState() {
+    clearTimeout(zinaTimer);
+    doors = makeDoors();
+    interiorDark = 0.85;
+    exteriorDark = 0.0;
+    player.x = 920; player.y = 710; player.vx = 0; player.vy = 0;
+    player.angle = 0; player.walkDist = 0; player.spdNorm = 0; player.lastStepIdx = -1;
+    player.flashlight = false; player.wetSteps = 8; player.indoors = false;
+    hudFlashBtn.classList.remove('on');
+    enteredOutpost = false;
+    sem.talked = false;
+    sem.reportedZina = false;
+    zina.state = 'hidden';
+    footprints.length = 0;
+    dlgBar.hidden = true;
+    hudTime.textContent = '21:15';
+    hudTask.textContent = 'Зайти в опорный пункт';
+    cam.x = player.x; cam.y = player.y;
+  }
+
   function bindInputs() {
     canvas.addEventListener('pointerdown', (e) => {
-      if (!running || !dlgBar.hidden) return;
+      if (!running || paused || !dlgBar.hidden || window.OtdelBooth.isOpen()) return;
       if (e.clientX < W * 0.62 && !joy.active) {
         joy.active = true;
         joy.id = e.pointerId;
@@ -673,15 +941,32 @@ window.OtdelGame = (() => {
 
     window.addEventListener('keydown', (e) => {
       keys[e.code] = true;
-      if (running && e.code === 'KeyF') toggleFlash();
-      if (running && e.code === 'KeyE' && activePrompt) activePrompt.run();
+      if (running && e.code === 'Escape') { paused ? resumeGame() : openPause(); }
+      if (running && !paused && e.code === 'KeyF') toggleFlash();
+      if (running && !paused && e.code === 'KeyE' && activePrompt) activePrompt.run();
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-    hudActionBtn.addEventListener('click', () => { if (activePrompt) activePrompt.run(); });
-    hudFlashBtn.addEventListener('click', toggleFlash);
+    hudActionBtn.addEventListener('click', () => { if (activePrompt && !paused) activePrompt.run(); });
+    hudFlashBtn.addEventListener('click', () => { if (!paused) toggleFlash(); });
     document.getElementById('dlgNext').addEventListener('click', advanceDialogue);
-    document.getElementById('hudMenuBtn').addEventListener('click', stop);
+    document.getElementById('hudMenuBtn').addEventListener('click', openPause);
+
+    document.getElementById('pauseResume').addEventListener('click', resumeGame);
+    document.getElementById('pauseSettingsBtn').addEventListener('click', () => {
+      window.OtdelAudio.sfx('tap');
+      pauseMainNav.hidden = true;
+      pauseSettings.hidden = false;
+      renderPauseSettings();
+    });
+    document.getElementById('pauseRestart').addEventListener('click', () => {
+      window.OtdelAudio.sfx('start');
+      pauseOverlay.hidden = true;
+      paused = false;
+      resetShiftState();
+      window.OtdelAudio.setIndoors(false);
+    });
+    document.getElementById('pauseExit').addEventListener('click', stop);
   }
 
   function toggleFlash() {
@@ -691,8 +976,7 @@ window.OtdelGame = (() => {
   }
 
   let initialized = false;
-  function start() {
-    loadAssets();
+  function start(onReady) {
     if (!initialized) {
       canvas = document.getElementById('gameCanvas');
       ctx = canvas.getContext('2d');
@@ -701,20 +985,9 @@ window.OtdelGame = (() => {
       initialized = true;
     }
 
-    doors = makeDoors();
-    interiorDark = 0.85;
-    exteriorDark = 0.0;
-    player.x = 920; player.y = 710; player.vx = 0; player.vy = 0;
-    player.angle = 0; player.walkDist = 0; player.spdNorm = 0; player.lastStepIdx = -1;
-    player.flashlight = false; player.wetSteps = 8; player.indoors = false;
-    hudFlashBtn.classList.remove('on');
-    enteredOutpost = false;
-    sem.talked = false;
-    footprints.length = 0;
-    dlgBar.hidden = true;
-    hudTask.textContent = 'Зайти в опорный пункт';
-
-    cam.x = player.x; cam.y = player.y;
+    resetShiftState();
+    paused = false;
+    pauseOverlay.hidden = true;
     document.body.classList.add('in-game');
     window.OtdelAudio.setInGame(true);
     window.OtdelAudio.setIndoors(false);
@@ -723,22 +996,26 @@ window.OtdelGame = (() => {
     running = true;
     lastT = performance.now();
     rafId = requestAnimationFrame(loop);
+    if (onReady) onReady();
   }
 
   function stop() {
     window.OtdelAudio.sfx('back');
+    clearTimeout(zinaTimer);
     const fade = document.getElementById('fadeOverlay');
     fade.classList.add('active');
     setTimeout(() => {
       running = false;
+      paused = false;
+      pauseOverlay.hidden = true;
       if (rafId) cancelAnimationFrame(rafId);
       joy.active = false; joy.dx = 0; joy.dy = 0;
       dlgBar.hidden = true;
       document.body.classList.remove('in-game');
       window.OtdelAudio.setInGame(false);
       fade.classList.remove('active');
-    }, 450);
+    }, 420);
   }
 
-  return { start, stop };
+  return { preloadAssets, start, stop };
 })();

@@ -5,13 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Отдел №7</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/style.css?v=10" />
+  <link rel="stylesheet" href="./css/style.css?v=16" />
 </head>
 <body>
   <canvas id="sceneCanvas"></canvas>
   <div class="vignette"></div>
   <div id="introCurtain" class="intro-curtain"></div>
   <div id="fadeOverlay" class="fade-overlay"></div>
+
+  <!-- Loading Screen (ensures map & sprites 100% decoded before showing scene) -->
+  <div id="loadScreen" class="load-screen" hidden>
+    <div class="load-top">
+      <div class="load-chap">Глава I · Опорный пункт</div>
+      <div class="load-title" id="loadTitle">Смена 1 — Тихий район</div>
+    </div>
+    <div class="load-bottom">
+      <div class="load-tip" id="loadTip">Осматривайте бланки и детали в заявлениях — мелочи часто ведут к главным уликам.</div>
+      <div class="load-bar-track"><div class="load-bar-fill" id="loadBarFill"></div></div>
+      <div class="load-status" id="loadStatus">Загрузка локации…</div>
+    </div>
+  </div>
 
   <button id="audioBtn" class="audio-corner" title="Звук">
     <svg viewBox="0 0 24 24">
@@ -34,7 +47,7 @@
       <button class="menu-link" data-sub="settings">Настройки</button>
     </nav>
 
-    <div class="menu-footer">v0.2 · Глава I (тест)</div>
+    <div class="menu-footer">v0.3 · Глава I</div>
   </main>
 
   <section class="sub-screen" id="subScreen"></section>
@@ -49,7 +62,7 @@
         <span class="hud-sep">·</span>
         <span class="hud-task" id="hudTask">Зайти в опорный пункт</span>
       </div>
-      <button class="hud-menu-btn" id="hudMenuBtn">Меню</button>
+      <button class="hud-menu-btn" id="hudMenuBtn">Пауза</button>
     </div>
 
     <div class="hud-controls">
@@ -70,14 +83,62 @@
       </div>
       <button class="dlg-next" id="dlgNext">Далее →</button>
     </div>
+
+    <!-- In-Game Pause Overlay -->
+    <div class="pause-overlay" id="pauseOverlay" hidden>
+      <div class="pause-panel">
+        <div class="sub-head">Пауза</div>
+        <div class="pause-nav" id="pauseMainNav">
+          <button class="pause-link" id="pauseResume">Продолжить</button>
+          <button class="pause-link" id="pauseSettingsBtn">Настройки</button>
+          <button class="pause-link" id="pauseRestart">Начать смену заново</button>
+          <button class="pause-link muted" id="pauseExit">В главное меню</button>
+        </div>
+        <div class="pause-settings" id="pauseSettings" hidden></div>
+      </div>
+    </div>
+
+    <!-- 2D Guard Booth («Окошко дежурной части») -->
+    <div class="booth-overlay" id="boothOverlay" hidden>
+      <div class="booth-layout">
+        <div class="booth-window-col">
+          <div class="booth-header">Окошко дежурной части</div>
+          <div class="booth-glass">
+            <img class="booth-portrait" id="boothPortrait" src="./assets/portraits/zinaida.jpg" alt="" />
+            <div class="booth-bars"></div>
+            <div class="booth-glare"></div>
+          </div>
+          <div class="booth-speech">
+            <div class="booth-speaker" id="boothSpeaker">Баба Зина</div>
+            <div class="booth-line" id="boothLine"></div>
+            <div class="booth-q-row" id="boothQuestions"></div>
+          </div>
+        </div>
+
+        <div class="booth-desk-col">
+          <div class="paper-doc" id="boothDoc">
+            <div class="paper-stamp" id="boothStamp" hidden>ПРИНЯТО<br/><span>ОТДЕЛ №7</span></div>
+            <div class="paper-top">В Опорный пункт полиции №7</div>
+            <div class="paper-title">ЗАЯВЛЕНИЕ</div>
+            <div class="paper-body" id="boothDocBody"></div>
+            <div class="paper-sign" id="boothDocSign"></div>
+          </div>
+          <div class="booth-actions">
+            <button class="booth-btn secondary" id="boothCloseBtn">Отойти</button>
+            <button class="booth-btn primary" id="boothAcceptBtn">Принять · Печать</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <div id="toast" class="toast"></div>
 
-  <script src="./js/audio.js?v=8"></script>
+  <script src="./js/audio.js?v=16"></script>
   <script src="./js/scene.js?v=8"></script>
-  <script src="./js/game.js?v=15"></script>
-  <script src="./js/ui.js?v=8"></script>
+  <script src="./js/booth.js?v=16"></script>
+  <script src="./js/game.js?v=16"></script>
+  <script src="./js/ui.js?v=16"></script>
   <script>
     window.addEventListener('load', () => {
       window.OtdelScene.start(document.getElementById('sceneCanvas'));

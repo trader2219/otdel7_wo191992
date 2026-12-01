@@ -1,6 +1,10 @@
 window.OtdelUI = (() => {
   const sub = document.getElementById('subScreen');
   const toastEl = document.getElementById('toast');
+  const loadScreen = document.getElementById('loadScreen');
+  const loadBarFill = document.getElementById('loadBarFill');
+  const loadStatus = document.getElementById('loadStatus');
+  const loadTitle = document.getElementById('loadTitle');
   let toastT = null;
 
   function saveSettings() {
@@ -48,17 +52,33 @@ window.OtdelUI = (() => {
     document.body.classList.remove('sub-open');
   }
 
-  function launchChapter1() {
+  function launchChapter1(titleText = 'Смена 1 — Тихий район') {
     window.OtdelAudio.sfx('start');
     closeSub(true);
     window.OtdelScene.zoomToDoor();
-    const fade = document.getElementById('fadeOverlay');
-    fade.classList.add('active');
-    setTimeout(() => {
+
+    loadTitle.textContent = titleText;
+    loadBarFill.style.width = '8%';
+    loadStatus.textContent = 'Загрузка локации…';
+    loadScreen.classList.remove('hiding');
+    loadScreen.hidden = false;
+
+    const minWait = new Promise((res) => setTimeout(res, 750));
+    const loadAll = new Promise((res) => {
+      window.OtdelGame.preloadAssets((p) => {
+        const pct = Math.max(10, Math.round(p * 100));
+        loadBarFill.style.width = `${pct}%`;
+        loadStatus.textContent = pct < 100 ? `Загрузка материалов · ${pct}%` : 'Готово';
+      }, res);
+    });
+
+    Promise.all([minWait, loadAll]).then(() => {
       window.OtdelScene.resetZoom();
-      window.OtdelGame.start();
-      setTimeout(() => fade.classList.remove('active'), 120);
-    }, 620);
+      window.OtdelGame.start(() => {
+        loadScreen.classList.add('hiding');
+        setTimeout(() => { loadScreen.hidden = true; }, 420);
+      });
+    });
   }
 
   function openSub(kind, silent = false) {
@@ -69,14 +89,14 @@ window.OtdelUI = (() => {
       sub.innerHTML = `
         <div class="sub-head">Служба — Глава I</div>
         <div class="sub-body">
-          <button class="shift-link" data-sh="1"><span class="shift-name">Смена 1 · Тихий район</span><span class="shift-info">Опорный пункт. Вход с улицы, дежурка и Семёныч.</span></button>
+          <button class="shift-link" data-sh="1"><span class="shift-name">Смена 1 · Тихий район</span><span class="shift-info">Опорный пункт. Вход с улицы, Семёныч и визит Бабы Зины.</span></button>
           <button class="shift-link locked" disabled><span class="shift-name">Смена 2 · Ключ №7</span><span class="shift-info">В разработке</span></button>
           <button class="shift-link locked" disabled><span class="shift-name">Смена 3 · Ночь Ключника</span><span class="shift-info">В разработке</span></button>
           <div class="shift-link locked"><span class="shift-name">Глава II · Районный отдел</span><span class="shift-info">Скоро в обновлении</span></div>
         </div>
         <button class="back-btn" id="backBtn">← Назад</button>
       `;
-      sub.querySelector('[data-sh="1"]').addEventListener('click', launchChapter1);
+      sub.querySelector('[data-sh="1"]').addEventListener('click', () => launchChapter1('Смена 1 — Тихий район'));
     } else if (kind === 'sandbox') {
       const rainNames = ['Ясно', 'Морось', 'Ливень'];
       sub.innerHTML = `
@@ -103,7 +123,7 @@ window.OtdelUI = (() => {
       };
       sub.querySelector('#sbRainPrev').addEventListener('click', () => cycleRain(-1));
       sub.querySelector('#sbRainNext').addEventListener('click', () => cycleRain(1));
-      sub.querySelector('#startSb').addEventListener('click', launchChapter1);
+      sub.querySelector('#startSb').addEventListener('click', () => launchChapter1('Песочница — Свободная смена'));
     } else if (kind === 'dossier') {
       const list = [
         { img: './assets/portraits/semenych.jpg', name: 'Семёныч', role: 'Участковый', cut: false },

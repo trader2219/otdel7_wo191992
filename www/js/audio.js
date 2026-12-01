@@ -5,14 +5,13 @@ window.OtdelAudio = (() => {
   let musicMaster = null;
   let sfxMaster = null;
   let active = false;
-  let musicVol = 6; // 0..8
-  let rainVol = 3;  // 0..8
+  let musicVol = 6;
+  let rainVol = 3;
   let rainLevel = 2;
   let isHidden = false;
   let indoors = false;
   let inGame = false;
 
-  // Seamless dual-deck crossfade loop state
   const XFADE_SEC = 5.5;
   let musicBuf = null;
   let musicLoading = false;
@@ -72,11 +71,8 @@ window.OtdelAudio = (() => {
     src.buffer = musicBuf;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, startAt);
-    if (fadeSec > 0.05) {
-      gain.gain.setValueCurveAtTime(FADE_IN_CURVE, startAt, fadeSec);
-    } else {
-      gain.gain.setValueAtTime(1.0, startAt);
-    }
+    if (fadeSec > 0.05) gain.gain.setValueCurveAtTime(FADE_IN_CURVE, startAt, fadeSec);
+    else gain.gain.setValueAtTime(1.0, startAt);
     src.connect(gain);
     gain.connect(musicMaster);
     src.start(startAt, 0);
@@ -90,7 +86,6 @@ window.OtdelAudio = (() => {
         prev.src.stop(startAt + XFADE_SEC + 0.15);
       } catch (e) {}
     }
-
     currentDeck = { src, gain };
     nextXfadeAt = startAt + Math.max(8, musicBuf.duration - XFADE_SEC);
   }
@@ -121,9 +116,7 @@ window.OtdelAudio = (() => {
         musicLoading = false;
         if (active && !isHidden) startMusicLoopIfReady();
       })
-      .catch(() => {
-        musicLoading = false;
-      });
+      .catch(() => { musicLoading = false; });
   }
 
   function scheduleDrip() {
@@ -168,7 +161,7 @@ window.OtdelAudio = (() => {
       sfxMaster.gain.value = 0.85;
       sfxMaster.connect(ctx.destination);
 
-      clickNoiseBuf = makeNoiseBuffer(ctx.sampleRate, 0.12, 'white');
+      clickNoiseBuf = makeNoiseBuffer(ctx.sampleRate, 0.14, 'white');
 
       const deepSrc = ctx.createBufferSource();
       deepSrc.buffer = makeNoiseBuffer(ctx.sampleRate, 4, 'brown'); deepSrc.loop = true;
@@ -203,17 +196,12 @@ window.OtdelAudio = (() => {
     const mTarget = (active && !isHidden) ? (musicVol / 8) * 0.78 * gameMusicMult : 0;
     rainMaster.gain.setTargetAtTime(rTarget, ctx.currentTime, ramp);
     musicMaster.gain.setTargetAtTime(mTarget, ctx.currentTime, ramp);
-    if (rainFilter) {
-      rainFilter.frequency.setTargetAtTime(indoors ? 480 : 16000, ctx.currentTime, 0.22);
-    }
+    if (rainFilter) rainFilter.frequency.setTargetAtTime(indoors ? 480 : 16000, ctx.currentTime, 0.22);
   }
 
   function onHide() {
     isHidden = true;
-    if (ctx && ctx.state === 'running') {
-      syncGains(0.04);
-      ctx.suspend().catch(() => {});
-    }
+    if (ctx && ctx.state === 'running') { syncGains(0.04); ctx.suspend().catch(() => {}); }
   }
   function onShow() {
     isHidden = false;
@@ -230,14 +218,13 @@ window.OtdelAudio = (() => {
 
   function sfx(type = 'tap') {
     try {
-      if (navigator.vibrate) navigator.vibrate(type === 'start' ? 16 : 8);
+      if (navigator.vibrate) navigator.vibrate(type === 'stamp' ? 24 : type === 'start' ? 16 : 8);
     } catch (e) {}
     if (!active || isHidden || !ctx || ctx.state !== 'running' || !sfxMaster) return;
     const now = ctx.currentTime;
 
     if (type === 'tap' || type === 'back' || type === 'step') {
-      const osc = ctx.createOscillator();
-      const og = ctx.createGain();
+      const osc = ctx.createOscillator(), og = ctx.createGain();
       osc.type = 'triangle';
       const f0 = type === 'step' ? 540 : type === 'back' ? 210 : 280;
       const f1 = type === 'step' ? 320 : type === 'back' ? 95 : 118;
@@ -248,23 +235,8 @@ window.OtdelAudio = (() => {
       og.gain.exponentialRampToValueAtTime(0.0008, now + dur);
       osc.connect(og); og.connect(sfxMaster);
       osc.start(now); osc.stop(now + dur + 0.005);
-
-      if (clickNoiseBuf) {
-        const ns = ctx.createBufferSource();
-        ns.buffer = clickNoiseBuf;
-        const bp = ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = type === 'step' ? 2400 : type === 'back' ? 1200 : 1850;
-        bp.Q.value = 1.6;
-        const ng = ctx.createGain();
-        ng.gain.setValueAtTime(type === 'step' ? 0.04 : 0.06, now);
-        ng.gain.exponentialRampToValueAtTime(0.0008, now + 0.018);
-        ns.connect(bp); bp.connect(ng); ng.connect(sfxMaster);
-        ns.start(now); ns.stop(now + 0.022);
-      }
     } else if (type === 'start') {
-      const sub = ctx.createOscillator();
-      const sg = ctx.createGain();
+      const sub = ctx.createOscillator(), sg = ctx.createGain();
       sub.type = 'sine';
       sub.frequency.setValueAtTime(115, now);
       sub.frequency.exponentialRampToValueAtTime(42, now + 0.28);
@@ -272,9 +244,32 @@ window.OtdelAudio = (() => {
       sg.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
       sub.connect(sg); sg.connect(sfxMaster);
       sub.start(now); sub.stop(now + 0.32);
+    } else if (type === 'stamp') {
+      // Heavy rubber stamp thud on wooden desk
+      const sub = ctx.createOscillator(), sg = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(150, now);
+      sub.frequency.exponentialRampToValueAtTime(48, now + 0.09);
+      sg.gain.setValueAtTime(0.28, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      sub.connect(sg); sg.connect(sfxMaster);
+      sub.start(now); sub.stop(now + 0.12);
+      if (clickNoiseBuf) {
+        const ns = ctx.createBufferSource(); ns.buffer = clickNoiseBuf;
+        const bp = ctx.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 950;
+        const ng = ctx.createGain(); ng.gain.setValueAtTime(0.14, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        ns.connect(bp); bp.connect(ng); ng.connect(sfxMaster);
+        ns.start(now); ns.stop(now + 0.06);
+      }
+    } else if (type === 'paper') {
+      if (!clickNoiseBuf) return;
+      const ns = ctx.createBufferSource(); ns.buffer = clickNoiseBuf;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.8;
+      const ng = ctx.createGain(); ng.gain.setValueAtTime(0.065, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      ns.connect(bp); bp.connect(ng); ng.connect(sfxMaster);
+      ns.start(now); ns.stop(now + 0.10);
     } else if (type === 'flashlight') {
-      const osc = ctx.createOscillator();
-      const og = ctx.createGain();
+      const osc = ctx.createOscillator(), og = ctx.createGain();
       osc.type = 'square';
       osc.frequency.setValueAtTime(1150, now);
       osc.frequency.exponentialRampToValueAtTime(320, now + 0.02);
@@ -283,8 +278,7 @@ window.OtdelAudio = (() => {
       osc.connect(og); og.connect(sfxMaster);
       osc.start(now); osc.stop(now + 0.025);
     } else if (type === 'door') {
-      const osc = ctx.createOscillator();
-      const og = ctx.createGain();
+      const osc = ctx.createOscillator(), og = ctx.createGain();
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(160, now);
       osc.frequency.linearRampToValueAtTime(115, now + 0.14);
@@ -295,15 +289,13 @@ window.OtdelAudio = (() => {
       osc.start(now); osc.stop(now + 0.18);
     } else if (type === 'footstep_out' || type === 'footstep_in') {
       if (!clickNoiseBuf) return;
-      const ns = ctx.createBufferSource();
-      ns.buffer = clickNoiseBuf;
+      const ns = ctx.createBufferSource(); ns.buffer = clickNoiseBuf;
       const flt = ctx.createBiquadFilter();
       flt.type = 'bandpass';
       flt.frequency.value = type === 'footstep_out' ? (1600 + Math.random() * 500) : (420 + Math.random() * 140);
       flt.Q.value = type === 'footstep_out' ? 0.9 : 1.5;
       const ng = ctx.createGain();
-      const vol = type === 'footstep_out' ? 0.045 : 0.055;
-      ng.gain.setValueAtTime(vol, now);
+      ng.gain.setValueAtTime(type === 'footstep_out' ? 0.045 : 0.055, now);
       ng.gain.exponentialRampToValueAtTime(0.0008, now + (type === 'footstep_out' ? 0.06 : 0.045));
       ns.connect(flt); flt.connect(ng); ng.connect(sfxMaster);
       ns.start(now); ns.stop(now + 0.07);
