@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Отдел №7</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/style.css?v=6" />
+  <link rel="stylesheet" href="./css/style.css?v=8" />
 </head>
 <body>
   <canvas id="sceneCanvas"></canvas>
@@ -34,15 +34,50 @@
       <button class="menu-link" data-sub="settings">Настройки</button>
     </nav>
 
-    <div class="menu-footer">v0.1</div>
+    <div class="menu-footer">v0.2 · Глава I (тест)</div>
   </main>
 
   <section class="sub-screen" id="subScreen"></section>
+
+  <!-- Playable Chapter 1 Layer -->
+  <section class="game-layer" id="gameLayer">
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="hud-top">
+      <div class="hud-obj">
+        <span class="hud-time" id="hudTime">21:15</span>
+        <span class="hud-sep">·</span>
+        <span class="hud-task" id="hudTask">Зайти в опорный пункт</span>
+      </div>
+      <button class="hud-menu-btn" id="hudMenuBtn">Меню</button>
+    </div>
+
+    <div class="hud-controls">
+      <button class="hud-action-btn" id="hudActionBtn" hidden>Открыть дверь</button>
+      <button class="hud-flash-btn" id="hudFlashBtn" title="Фонарик">
+        <svg viewBox="0 0 24 24">
+          <path d="M18 6l-6 6M15 3l6 6-3 3-6-6 3-3zM12 12l-6 6-3-3 6-6"/>
+        </svg>
+        <span>Фонарь</span>
+      </button>
+    </div>
+
+    <div class="dlg-bar" id="dlgBar" hidden>
+      <img class="dlg-port" id="dlgPort" src="./assets/portraits/semenych.jpg" alt="" />
+      <div class="dlg-content">
+        <div class="dlg-name" id="dlgName">Семёныч</div>
+        <div class="dlg-text" id="dlgText"></div>
+      </div>
+      <button class="dlg-next" id="dlgNext">Далее →</button>
+    </div>
+  </section>
+
   <div id="toast" class="toast"></div>
 
-  <script src="./js/audio.js?v=6"></script>
-  <script src="./js/scene.js?v=7"></script>
-  <script src="./js/ui.js?v=6"></script>
+  <script src="./js/audio.js?v=8"></script>
+  <script src="./js/scene.js?v=8"></script>
+  <script src="./js/game.js?v=8"></script>
+  <script src="./js/ui.js?v=8"></script>
   <script>
     window.addEventListener('load', () => {
       window.OtdelScene.start(document.getElementById('sceneCanvas'));

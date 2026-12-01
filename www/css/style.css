@@ -17,6 +17,7 @@ html, body {
   background: #05070b;
   color: #e8e5dc;
   font-family: 'Oswald', 'Arial Narrow', 'Roboto Condensed', sans-serif;
+  touch-action: none;
 }
 
 #sceneCanvas {
@@ -44,6 +45,14 @@ body.sub-open .vignette {
     linear-gradient(90deg, rgba(4, 6, 10, 0.94) 0%, rgba(4, 6, 10, 0.78) 46%, rgba(4, 6, 10, 0.40) 100%);
 }
 
+body.in-game #sceneCanvas,
+body.in-game .vignette,
+body.in-game .menu-screen,
+body.in-game .sub-screen,
+body.in-game .audio-corner {
+  display: none;
+}
+
 /* Cinematic Intro Curtain */
 .intro-curtain {
   position: fixed;
@@ -64,8 +73,8 @@ body.intro-ready .intro-curtain {
   background: #030508;
   opacity: 0;
   pointer-events: none;
-  z-index: 50;
-  transition: opacity 0.7s ease;
+  z-index: 70;
+  transition: opacity 0.55s ease;
 }
 .fade-overlay.active { opacity: 1; pointer-events: auto; }
 
@@ -367,6 +376,183 @@ body.sub-open .sub-screen {
 }
 .back-btn:hover, .back-btn:active { color: #ffffff; }
 
+/* ========== PLAYABLE CHAPTER 1 LAYER & MINIMALIST NOIR HUD ========== */
+.game-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: none;
+  background: #040609;
+}
+body.in-game .game-layer { display: block; }
+
+#gameCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hud-top {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(22px, env(safe-area-inset-left));
+  right: max(22px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 46;
+}
+
+.hud-obj {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 10px;
+  background: rgba(5, 8, 12, 0.62);
+  border-left: 2px solid rgba(232, 229, 220, 0.65);
+  font-size: clamp(11px, 1.4vw, 13px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(240, 237, 228, 0.90);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+.hud-time { color: rgba(240, 237, 228, 0.60); font-weight: 300; }
+.hud-sep { color: rgba(240, 237, 228, 0.35); }
+
+.hud-menu-btn {
+  pointer-events: auto;
+  background: rgba(5, 8, 12, 0.58);
+  border: 1px solid rgba(232, 229, 220, 0.18);
+  color: rgba(232, 229, 220, 0.78);
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.hud-menu-btn:active { color: #fff; border-color: rgba(255,255,255,0.5); }
+
+.hud-controls {
+  position: fixed;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 46;
+  pointer-events: none;
+}
+
+.hud-action-btn {
+  pointer-events: auto;
+  background: rgba(8, 12, 18, 0.82);
+  border: 1px solid rgba(240, 237, 228, 0.45);
+  border-left: 3px solid #f0ede4;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 12px 18px;
+  cursor: pointer;
+  text-shadow: 0 1px 6px rgba(0,0,0,0.9);
+  transition: transform 0.12s, background 0.15s;
+}
+.hud-action-btn:active { transform: scale(0.96); background: rgba(24, 32, 44, 0.92); }
+
+.hud-flash-btn {
+  pointer-events: auto;
+  width: 58px;
+  height: 58px;
+  background: rgba(8, 12, 18, 0.72);
+  border: 1px solid rgba(232, 229, 220, 0.24);
+  color: rgba(232, 229, 220, 0.65);
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.hud-flash-btn svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+}
+.hud-flash-btn span {
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.hud-flash-btn.on {
+  color: #ffe8b0;
+  border-color: rgba(255, 228, 165, 0.75);
+  background: rgba(35, 30, 18, 0.82);
+}
+
+/* Dialogue Noir Strip */
+.dlg-bar {
+  position: fixed;
+  left: max(22px, env(safe-area-inset-left));
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px 10px 10px;
+  background: rgba(6, 9, 14, 0.92);
+  border-top: 1px solid rgba(232, 229, 220, 0.22);
+  border-left: 2px solid rgba(240, 237, 228, 0.75);
+}
+.dlg-bar[hidden] { display: none; }
+.dlg-port {
+  width: 54px;
+  height: 54px;
+  object-fit: cover;
+  object-position: center top;
+  flex-shrink: 0;
+  filter: contrast(1.06);
+}
+.dlg-content {
+  flex: 1;
+  min-width: 0;
+}
+.dlg-name {
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(240, 237, 228, 0.62);
+  margin-bottom: 2px;
+}
+.dlg-text {
+  font-family: 'Segoe UI', Roboto, sans-serif;
+  font-size: clamp(12px, 1.5vw, 14px);
+  line-height: 1.35;
+  color: #f2efe7;
+}
+.dlg-next {
+  background: transparent;
+  border: 1px solid rgba(232, 229, 220, 0.28);
+  color: #f0ede4;
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 8px 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.dlg-next:active { background: rgba(255, 255, 255, 0.1); }
+
 .toast {
   position: fixed;
   bottom: 16px;
@@ -377,7 +563,7 @@ body.sub-open .sub-screen {
   background: rgba(5, 7, 11, 0.82);
   padding: 7px 13px;
   border-left: 2px solid rgba(240, 237, 228, 0.7);
-  z-index: 40;
+  z-index: 65;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s;

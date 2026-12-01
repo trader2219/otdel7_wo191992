@@ -48,6 +48,19 @@ window.OtdelUI = (() => {
     document.body.classList.remove('sub-open');
   }
 
+  function launchChapter1() {
+    window.OtdelAudio.sfx('start');
+    closeSub(true);
+    window.OtdelScene.zoomToDoor();
+    const fade = document.getElementById('fadeOverlay');
+    fade.classList.add('active');
+    setTimeout(() => {
+      window.OtdelScene.resetZoom();
+      window.OtdelGame.start();
+      setTimeout(() => fade.classList.remove('active'), 120);
+    }, 620);
+  }
+
   function openSub(kind, silent = false) {
     if (!silent) window.OtdelAudio.sfx('tap');
     document.body.classList.add('sub-open');
@@ -56,31 +69,20 @@ window.OtdelUI = (() => {
       sub.innerHTML = `
         <div class="sub-head">Служба — Глава I</div>
         <div class="sub-body">
-          <button class="shift-link" data-sh="1"><span class="shift-name">Смена 1 · Тихий район</span><span class="shift-info">Опорный пункт. Знакомство с командой и первые заявления.</span></button>
-          <button class="shift-link" data-sh="2"><span class="shift-name">Смена 2 · Ключ №7</span><span class="shift-info">Фальшивый пропуск «сантехника» и загадочная находка в гаражах.</span></button>
-          <button class="shift-link" data-sh="3"><span class="shift-name">Смена 3 · Ночь Ключника</span><span class="shift-info">Ливень, обыск задержанного, блэкаут и ночная погоня.</span></button>
+          <button class="shift-link" data-sh="1"><span class="shift-name">Смена 1 · Тихий район</span><span class="shift-info">Опорный пункт. Вход с улицы, дежурка и Семёныч.</span></button>
+          <button class="shift-link locked" disabled><span class="shift-name">Смена 2 · Ключ №7</span><span class="shift-info">В разработке</span></button>
+          <button class="shift-link locked" disabled><span class="shift-name">Смена 3 · Ночь Ключника</span><span class="shift-info">В разработке</span></button>
           <div class="shift-link locked"><span class="shift-name">Глава II · Районный отдел</span><span class="shift-info">Скоро в обновлении</span></div>
         </div>
         <button class="back-btn" id="backBtn">← Назад</button>
       `;
-      sub.querySelectorAll('[data-sh]').forEach((b) => b.addEventListener('click', () => {
-        window.OtdelAudio.sfx('start');
-        closeSub(true);
-        window.OtdelScene.zoomToDoor();
-        const fade = document.getElementById('fadeOverlay');
-        fade.classList.add('active');
-        setTimeout(() => {
-          fade.classList.remove('active');
-          window.OtdelScene.resetZoom();
-          toast(`Смена ${b.dataset.sh} — игровую сцену подключим следующим шагом`);
-        }, 900);
-      }));
+      sub.querySelector('[data-sh="1"]').addEventListener('click', launchChapter1);
     } else if (kind === 'sandbox') {
       const rainNames = ['Ясно', 'Морось', 'Ливень'];
       sub.innerHTML = `
         <div class="sub-head">Песочница</div>
         <div class="sub-body">
-          <div class="shift-info" style="margin-bottom:6px;">Свободная смена с рандомайзером посетителей и переключением ролей.</div>
+          <div class="shift-info" style="margin-bottom:6px;">Свободная прогулка по Опорному пункту №7 и проверка механик.</div>
           <div class="opt-row">
             <span class="opt-label">Погода</span>
             <div class="opt-stepper">
@@ -89,7 +91,7 @@ window.OtdelUI = (() => {
               <button class="step-arrow" id="sbRainNext">▶</button>
             </div>
           </div>
-          <button class="shift-link" id="startSb" style="margin-top:8px;"><span class="shift-name">Начать свободную смену →</span></button>
+          <button class="shift-link" id="startSb" style="margin-top:8px;"><span class="shift-name">Выйти на смену →</span></button>
         </div>
         <button class="back-btn" id="backBtn">← Назад</button>
       `;
@@ -101,11 +103,7 @@ window.OtdelUI = (() => {
       };
       sub.querySelector('#sbRainPrev').addEventListener('click', () => cycleRain(-1));
       sub.querySelector('#sbRainNext').addEventListener('click', () => cycleRain(1));
-      sub.querySelector('#startSb').addEventListener('click', () => {
-        window.OtdelAudio.sfx('start');
-        closeSub(true);
-        toast('Свободная смена готова к подключению карты!');
-      });
+      sub.querySelector('#startSb').addEventListener('click', launchChapter1);
     } else if (kind === 'dossier') {
       const list = [
         { img: './assets/portraits/semenych.jpg', name: 'Семёныч', role: 'Участковый', cut: false },
@@ -216,7 +214,6 @@ window.OtdelUI = (() => {
       window.OtdelAudio.enable();
       syncAudio();
 
-      // Cinematic intro fade-in
       requestAnimationFrame(() => {
         setTimeout(() => document.body.classList.add('intro-ready'), 90);
         setTimeout(() => document.body.classList.add('intro-done'), 1450);

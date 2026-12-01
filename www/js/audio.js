@@ -1,19 +1,22 @@
 window.OtdelAudio = (() => {
   let ctx = null;
   let rainMaster = null;
+  let rainFilter = null;
   let musicMaster = null;
   let sfxMaster = null;
   let active = false;
   let musicVol = 6; // 0..8
-  let rainVol = 3;  // 0..8 (soft rain under soundtrack)
+  let rainVol = 3;  // 0..8
   let rainLevel = 2;
   let isHidden = false;
+  let indoors = false;
+  let inGame = false;
 
   // Seamless dual-deck crossfade loop state
   const XFADE_SEC = 5.5;
   let musicBuf = null;
   let musicLoading = false;
-  let currentDeck = null; // { src, gain }
+  let currentDeck = null;
   let nextXfadeAt = 0;
   let loopMonitor = null;
   let clickNoiseBuf = null;
@@ -55,7 +58,6 @@ window.OtdelAudio = (() => {
     const curve = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const p = i / (n - 1);
-      // Equal-power sine/cosine curve so volume never dips or spikes during crossfade
       curve[i] = fadeIn ? Math.sin(p * Math.PI * 0.5) : Math.cos(p * Math.PI * 0.5);
     }
     return curve;
@@ -126,7 +128,7 @@ window.OtdelAudio = (() => {
 
   function scheduleDrip() {
     setTimeout(() => {
-      if (active && !isHidden && ctx && ctx.state === 'running' && rainLevel > 0 && rainVol > 0) {
+      if (active && !isHidden && !indoors && ctx && ctx.state === 'running' && rainLevel > 0 && rainVol > 0) {
         const now = ctx.currentTime;
         const o = ctx.createOscillator(), g = ctx.createGain(), flt = ctx.createBiquadFilter();
         o.type = Math.random() < 0.5 ? 'triangle' : 'sine';
@@ -151,7 +153,12 @@ window.OtdelAudio = (() => {
 
       rainMaster = ctx.createGain();
       rainMaster.gain.value = 0;
-      rainMaster.connect(ctx.destination);
+
+      rainFilter = ctx.createBiquadFilter();
+      rainFilter.type = 'lowpass';
+      rainFilter.frequency.value = 16000;
+      rainMaster.connect(rainFilter);
+      rainFilter.connect(ctx.destination);
 
       musicMaster = ctx.createGain();
       musicMaster.gain.value = 0;
@@ -161,7 +168,7 @@ window.OtdelAudio = (() => {
       sfxMaster.gain.value = 0.85;
       sfxMaster.connect(ctx.destination);
 
-      clickNoiseBuf = makeNoiseBuffer(ctx.sampleRate, 0.08, 'white');
+      clickNoiseBuf = makeNoiseBuffer(ctx.sampleRate, 0.12, 'white');
 
       const deepSrc = ctx.createBufferSource();
       deepSrc.buffer = makeNoiseBuffer(ctx.sampleRate, 4, 'brown'); deepSrc.loop = true;
@@ -184,16 +191,21 @@ window.OtdelAudio = (() => {
 
     if (ctx.state === 'suspended' && !isHidden) ctx.resume().catch(() => {});
     if (musicBuf && !currentDeck && !isHidden) startMusicLoopIfReady();
-    syncGains(0.6);
+    syncGains(0.5);
   }
 
   function syncGains(ramp = 0.25) {
     if (!ctx || !rainMaster || !musicMaster) return;
     const lvl = rainLevel === 2 ? 1.0 : rainLevel === 1 ? 0.45 : 0.0;
-    const rTarget = (active && !isHidden) ? (rainVol / 8) * 0.44 * lvl : 0;
-    const mTarget = (active && !isHidden) ? (musicVol / 8) * 0.78 : 0;
+    const indoorMult = indoors ? 0.34 : 1.0;
+    const gameMusicMult = inGame ? 0.42 : 1.0;
+    const rTarget = (active && !isHidden) ? (rainVol / 8) * 0.48 * lvl * indoorMult : 0;
+    const mTarget = (active && !isHidden) ? (musicVol / 8) * 0.78 * gameMusicMult : 0;
     rainMaster.gain.setTargetAtTime(rTarget, ctx.currentTime, ramp);
     musicMaster.gain.setTargetAtTime(mTarget, ctx.currentTime, ramp);
+    if (rainFilter) {
+      rainFilter.frequency.setTargetAtTime(indoors ? 480 : 16000, ctx.currentTime, 0.22);
+    }
   }
 
   function onHide() {
@@ -216,7 +228,6 @@ window.OtdelAudio = (() => {
   window.addEventListener('pagehide', onHide);
   window.addEventListener('focus', onShow);
 
-  // Tactile noir UI SFX (mechanical radio switch / folder tap)
   function sfx(type = 'tap') {
     try {
       if (navigator.vibrate) navigator.vibrate(type === 'start' ? 16 : 8);
@@ -225,7 +236,6 @@ window.OtdelAudio = (() => {
     const now = ctx.currentTime;
 
     if (type === 'tap' || type === 'back' || type === 'step') {
-      // Dry mechanical click body
       const osc = ctx.createOscillator();
       const og = ctx.createGain();
       osc.type = 'triangle';
@@ -239,7 +249,6 @@ window.OtdelAudio = (() => {
       osc.connect(og); og.connect(sfxMaster);
       osc.start(now); osc.stop(now + dur + 0.005);
 
-      // Subtle tactile transient tick (filtered noise)
       if (clickNoiseBuf) {
         const ns = ctx.createBufferSource();
         ns.buffer = clickNoiseBuf;
@@ -254,7 +263,6 @@ window.OtdelAudio = (() => {
         ns.start(now); ns.stop(now + 0.022);
       }
     } else if (type === 'start') {
-      // Deep atmospheric confirm thud + short radio squelch
       const sub = ctx.createOscillator();
       const sg = ctx.createGain();
       sub.type = 'sine';
@@ -264,18 +272,41 @@ window.OtdelAudio = (() => {
       sg.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
       sub.connect(sg); sg.connect(sfxMaster);
       sub.start(now); sub.stop(now + 0.32);
-
-      if (clickNoiseBuf) {
-        const ns = ctx.createBufferSource();
-        ns.buffer = clickNoiseBuf;
-        const bp = ctx.createBiquadFilter();
-        bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = 2.4;
-        const ng = ctx.createGain();
-        ng.gain.setValueAtTime(0.08, now);
-        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-        ns.connect(bp); bp.connect(ng); ng.connect(sfxMaster);
-        ns.start(now); ns.stop(now + 0.07);
-      }
+    } else if (type === 'flashlight') {
+      const osc = ctx.createOscillator();
+      const og = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(1150, now);
+      osc.frequency.exponentialRampToValueAtTime(320, now + 0.02);
+      og.gain.setValueAtTime(0.06, now);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+      osc.connect(og); og.connect(sfxMaster);
+      osc.start(now); osc.stop(now + 0.025);
+    } else if (type === 'door') {
+      const osc = ctx.createOscillator();
+      const og = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.linearRampToValueAtTime(115, now + 0.14);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+      og.gain.setValueAtTime(0.07, now);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(lp); lp.connect(og); og.connect(sfxMaster);
+      osc.start(now); osc.stop(now + 0.18);
+    } else if (type === 'footstep_out' || type === 'footstep_in') {
+      if (!clickNoiseBuf) return;
+      const ns = ctx.createBufferSource();
+      ns.buffer = clickNoiseBuf;
+      const flt = ctx.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.value = type === 'footstep_out' ? (1600 + Math.random() * 500) : (420 + Math.random() * 140);
+      flt.Q.value = type === 'footstep_out' ? 0.9 : 1.5;
+      const ng = ctx.createGain();
+      const vol = type === 'footstep_out' ? 0.045 : 0.055;
+      ng.gain.setValueAtTime(vol, now);
+      ng.gain.exponentialRampToValueAtTime(0.0008, now + (type === 'footstep_out' ? 0.06 : 0.045));
+      ns.connect(flt); flt.connect(ng); ng.connect(sfxMaster);
+      ns.start(now); ns.stop(now + 0.07);
     }
   }
 
@@ -295,28 +326,22 @@ window.OtdelAudio = (() => {
       }
     }
     const src = ctx.createBufferSource(); src.buffer = buf;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 140;
-    const g = ctx.createGain(); g.gain.value = 0.28 * (rainVol / 8);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = indoors ? 95 : 140;
+    const g = ctx.createGain(); g.gain.value = (indoors ? 0.16 : 0.28) * (rainVol / 8);
     src.connect(lp); lp.connect(g); g.connect(ctx.destination); src.start();
   }
 
   return {
-    enable() {
-      active = true;
-      init();
-      return ctx && ctx.state === 'running';
-    },
-    toggle() {
-      active = !active;
-      if (active) init(); else syncGains(0.15);
-      return active;
-    },
+    enable() { active = true; init(); return ctx && ctx.state === 'running'; },
+    toggle() { active = !active; if (active) init(); else syncGains(0.15); return active; },
     isActive() { return active; },
     setMusicVol(v) { musicVol = Math.max(0, Math.min(8, v)); syncGains(); },
     getMusicVol() { return musicVol; },
     setRainVol(v) { rainVol = Math.max(0, Math.min(8, v)); syncGains(); },
     getRainVol() { return rainVol; },
     setRainLevel(l) { rainLevel = l; syncGains(); },
+    setIndoors(val) { if (indoors !== val) { indoors = val; syncGains(0.25); } },
+    setInGame(val) { if (inGame !== val) { inGame = val; if (!val) indoors = false; syncGains(0.35); } },
     click(pitch) { sfx(pitch < 450 ? 'back' : 'tap'); },
     sfx,
     thunder
