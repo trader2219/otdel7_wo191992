@@ -30,7 +30,9 @@ window.OtdelGame = (() => {
     [sprZina, './assets/sprites/zinaida_topdown.png?v=16'],
     [sprDoorWood, './assets/sprites/door_wood.png?v=14'],
     [sprDoorMetal, './assets/sprites/door_metal.png?v=14'],
-    [sprCellBarsTop, './assets/sprites/cell_bars_top.png?v=14']
+    [sprCellBarsTop, './assets/sprites/cell_bars_top.png?v=14'],
+    [new Image(), './assets/booth/booth_empty.jpg?v=17'],
+    [new Image(), './assets/booth/booth_zina.jpg?v=17']
   ];
 
   function preloadAssets(onProgress, onDone) {

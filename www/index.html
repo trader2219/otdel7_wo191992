@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Отдел №7</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/style.css?v=16" />
+  <link rel="stylesheet" href="./css/style.css?v=17" />
 </head>
 <body>
   <canvas id="sceneCanvas"></canvas>
@@ -13,7 +13,7 @@
   <div id="introCurtain" class="intro-curtain"></div>
   <div id="fadeOverlay" class="fade-overlay"></div>
 
-  <!-- Loading Screen (ensures map & sprites 100% decoded before showing scene) -->
+  <!-- Loading Screen -->
   <div id="loadScreen" class="load-screen" hidden>
     <div class="load-top">
       <div class="load-chap">Глава I · Опорный пункт</div>
@@ -98,24 +98,44 @@
       </div>
     </div>
 
-    <!-- 2D Guard Booth («Окошко дежурной части») -->
+    <!-- Full-Screen Painted 2D Guard Booth («Окошко дежурной части») -->
     <div class="booth-overlay" id="boothOverlay" hidden>
-      <div class="booth-layout">
-        <div class="booth-window-col">
-          <div class="booth-header">Окошко дежурной части</div>
-          <div class="booth-glass">
-            <img class="booth-portrait" id="boothPortrait" src="./assets/portraits/zinaida.jpg" alt="" />
-            <div class="booth-bars"></div>
-            <div class="booth-glare"></div>
-          </div>
-          <div class="booth-speech">
-            <div class="booth-speaker" id="boothSpeaker">Баба Зина</div>
-            <div class="booth-line" id="boothLine"></div>
-            <div class="booth-q-row" id="boothQuestions"></div>
-          </div>
-        </div>
+      <div class="booth-stage-wrap" id="boothStageWrap">
+        <div class="booth-stage" id="boothStage">
+          <img class="booth-bg" src="./assets/booth/booth_empty.jpg?v=17" alt="" />
+          <img class="booth-visitor" id="boothVisitorImg" src="./assets/booth/booth_zina.jpg?v=17" alt="" />
 
-        <div class="booth-desk-col">
+          <!-- Interactive Hotspots aligned directly on painted props -->
+          <button class="booth-spot spot-notice" id="spotNotice" title="Сводка на стене"></button>
+          <button class="booth-spot spot-phone" id="spotPhone" title="Телефон"></button>
+          <button class="booth-spot spot-folders" id="spotFolders" title="Папки дел"></button>
+          <button class="booth-spot spot-stamp" id="spotStamp" title="Печать"></button>
+
+          <!-- Physical Paper Statement resting on the wooden desk right below pass-through tray -->
+          <button class="desk-paper-btn" id="deskPaperBtn">
+            <span class="desk-paper-lines"></span>
+            <span class="desk-paper-tag">Заявление</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Top-left minimal Exit Button -->
+      <button class="booth-exit-btn" id="boothCloseBtn">← Отойти</button>
+
+      <!-- Bottom Translucent Dialogue Strip -->
+      <div class="booth-dialogue" id="boothDialogue">
+        <div class="booth-dlg-head">
+          <span class="booth-speaker" id="boothSpeaker">Баба Зина</span>
+          <div class="booth-q-row" id="boothQuestions"></div>
+        </div>
+        <div class="booth-line" id="boothLine"></div>
+      </div>
+
+      <!-- Sliding Soviet Cardboard Case Folder («ДЕЛО №7») on the Right -->
+      <div class="folder-drawer" id="folderDrawer">
+        <div class="folder-tab">ДЕЛО №7 · ЗАЯВЛЕНИЕ</div>
+        <div class="folder-cover">
+          <div class="paper-clip"></div>
           <div class="paper-doc" id="boothDoc">
             <div class="paper-stamp" id="boothStamp" hidden>ПРИНЯТО<br/><span>ОТДЕЛ №7</span></div>
             <div class="paper-top">В Опорный пункт полиции №7</div>
@@ -123,8 +143,8 @@
             <div class="paper-body" id="boothDocBody"></div>
             <div class="paper-sign" id="boothDocSign"></div>
           </div>
-          <div class="booth-actions">
-            <button class="booth-btn secondary" id="boothCloseBtn">Отойти</button>
+          <div class="folder-actions">
+            <button class="booth-btn secondary" id="folderBackBtn">На стол</button>
             <button class="booth-btn primary" id="boothAcceptBtn">Принять · Печать</button>
           </div>
         </div>
@@ -136,8 +156,8 @@
 
   <script src="./js/audio.js?v=16"></script>
   <script src="./js/scene.js?v=8"></script>
-  <script src="./js/booth.js?v=16"></script>
-  <script src="./js/game.js?v=16"></script>
+  <script src="./js/booth.js?v=17"></script>
+  <script src="./js/game.js?v=17"></script>
   <script src="./js/ui.js?v=16"></script>
   <script>
     window.addEventListener('load', () => {
