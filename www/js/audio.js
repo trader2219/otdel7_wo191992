@@ -350,6 +350,54 @@ window.OtdelAudio = (() => {
       og.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
       osc.connect(lp); lp.connect(og); og.connect(sfxMaster);
       osc.start(now); osc.stop(now + 0.18);
+    } else if (type === 'phone_dial') {
+      // Soviet rotary handset click + two warm line beeps
+      if (clickNoiseBuf) {
+        const ns = ctx.createBufferSource(); ns.buffer = clickNoiseBuf;
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 2.0;
+        const ng = ctx.createGain(); ng.gain.setValueAtTime(0.14, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+        ns.connect(bp); bp.connect(ng); ng.connect(sfxMaster);
+        ns.start(now); ns.stop(now + 0.035);
+      }
+      [0.08, 0.36].forEach((dly) => {
+        const osc = ctx.createOscillator(), og = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(425, now + dly);
+        og.gain.setValueAtTime(0.001, now + dly);
+        og.gain.linearRampToValueAtTime(0.06, now + dly + 0.02);
+        og.gain.setValueAtTime(0.06, now + dly + 0.18);
+        og.gain.exponentialRampToValueAtTime(0.001, now + dly + 0.21);
+        osc.connect(og); og.connect(sfxMaster);
+        osc.start(now + dly); osc.stop(now + dly + 0.22);
+      });
+    } else if (type === 'phone_ring') {
+      // Classic Soviet electromechanical desk phone bell trill
+      for (let i = 0; i < 12; i++) {
+        const dly = i * 0.055;
+        const osc = ctx.createOscillator(), og = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(i % 2 === 0 ? 1180 : 1460, now + dly);
+        og.gain.setValueAtTime(0.085, now + dly);
+        og.gain.exponentialRampToValueAtTime(0.001, now + dly + 0.05);
+        osc.connect(og); og.connect(sfxMaster);
+        osc.start(now + dly); osc.stop(now + dly + 0.052);
+      }
+    } else if (type === 'jail_lock') {
+      // Heavy steel cell bar slam + deadbolt clack
+      const thud = ctx.createOscillator(), tg = ctx.createGain();
+      thud.type = 'sine'; thud.frequency.setValueAtTime(140, now); thud.frequency.exponentialRampToValueAtTime(45, now + 0.16);
+      tg.gain.setValueAtTime(0.30, now); tg.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      thud.connect(tg); tg.connect(sfxMaster);
+      thud.start(now); thud.stop(now + 0.20);
+      if (clickNoiseBuf) {
+        [0, 0.09].forEach((dly, idx) => {
+          const ns = ctx.createBufferSource(); ns.buffer = clickNoiseBuf;
+          const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = idx === 0 ? 1500 : 2800; bp.Q.value = 3.2;
+          const ng = ctx.createGain(); ng.gain.setValueAtTime(idx === 0 ? 0.22 : 0.18, now + dly);
+          ng.gain.exponentialRampToValueAtTime(0.001, now + dly + 0.07);
+          ns.connect(bp); bp.connect(ng); ng.connect(sfxMaster);
+          ns.start(now + dly); ns.stop(now + dly + 0.08);
+        });
+      }
     } else if (type === 'footstep_out' || type === 'footstep_in') {
       if (!clickNoiseBuf) return;
       const ns = ctx.createBufferSource(); ns.buffer = clickNoiseBuf;

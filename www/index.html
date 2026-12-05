@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Отдел №7</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/style.css?v=22" />
+  <link rel="stylesheet" href="./css/style.css?v=23" />
 </head>
 <body>
   <canvas id="sceneCanvas"></canvas>
@@ -47,7 +47,7 @@
       <button class="menu-link" data-sub="settings">Настройки</button>
     </nav>
 
-    <div class="menu-footer">v0.3.4c · Глава I</div>
+    <div class="menu-footer">v0.3.5 · Глава I</div>
   </main>
 
   <section class="sub-screen" id="subScreen"></section>
@@ -166,7 +166,7 @@
           <!-- Physical Paper Statement resting completely unobstructed on the wooden desk -->
           <button class="desk-paper-btn" id="deskPaperBtn">
             <span class="desk-paper-lines"></span>
-            <span class="desk-paper-tag">Заявление</span>
+            <span class="desk-paper-tag" id="deskPaperTag">Заявление</span>
           </button>
         </div>
       </div>
@@ -187,15 +187,32 @@
         <div class="folder-art-wrap">
           <div class="paper-doc" id="boothDoc">
             <div class="paper-stamp" id="boothStamp" hidden>ПРИНЯТО<br/><span>ОТДЕЛ №7</span></div>
-            <div class="paper-top">В Опорный пункт полиции №7</div>
-            <div class="paper-title">ЗАЯВЛЕНИЕ</div>
+            <div class="paper-top" id="boothDocTop">В Опорный пункт полиции №7</div>
+            <div class="paper-title" id="boothDocTitle">ЗАЯВЛЕНИЕ</div>
             <div class="paper-body" id="boothDocBody"></div>
             <div class="paper-sign" id="boothDocSign"></div>
           </div>
           <div class="folder-actions">
             <button class="booth-btn secondary" id="folderBackBtn">На стол</button>
+            <button class="booth-btn secondary" id="boothRejectBtn" hidden>Отпустить</button>
             <button class="booth-btn primary" id="boothAcceptBtn">Принять · Печать</button>
           </div>
+        </div>
+      </div>
+    </div>
+    <!-- Chapter 1 Finale Overlay -->
+    <div class="chapter-end-overlay" id="chapterEndOverlay" hidden>
+      <div class="chapter-end-card">
+        <div class="chapter-end-kicker">ГЛАВА I ЗАВЕРШЕНА · СМЕНА 1</div>
+        <div class="chapter-end-title">Опорный пункт</div>
+        <div class="chapter-end-summary" id="chapterEndSummary"></div>
+        <div class="chapter-end-next">
+          <span>ДАЛЕЕ · ГЛАВА II</span>
+          <strong>«Дом №14» — Ночной выезд на УАЗ-469</strong>
+        </div>
+        <div class="chapter-end-actions">
+          <button class="booth-btn secondary" id="chEndExploreBtn">Осмотреть отдел</button>
+          <button class="booth-btn primary" id="chEndMenuBtn">В главное меню</button>
         </div>
       </div>
     </div>
@@ -203,10 +220,10 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="./js/audio.js?v=22"></script>
+  <script src="./js/audio.js?v=23"></script>
   <script src="./js/scene.js?v=8"></script>
-  <script src="./js/booth.js?v=22"></script>
-  <script src="./js/game.js?v=22"></script>
+  <script src="./js/booth.js?v=23"></script>
+  <script src="./js/game.js?v=23"></script>
   <script src="./js/ui.js?v=16"></script>
   <script>
     window.addEventListener('load', () => {

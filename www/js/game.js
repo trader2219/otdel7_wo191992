@@ -15,6 +15,7 @@ window.OtdelGame = (() => {
   const sprMaksFlash = new Image();
   const sprSemDesk = new Image();
   const sprZina = new Image();
+  const sprVolkov = new Image();
   const sprDoorWood = new Image();
   const sprDoorMetal = new Image();
   const sprCellBarsTop = new Image();
@@ -28,11 +29,13 @@ window.OtdelGame = (() => {
     [sprMaksFlash, './assets/sprites/maks_flash.png?v=8'],
     [sprSemDesk, './assets/sprites/semenych_desk.png?v=8'],
     [sprZina, './assets/sprites/zinaida_topdown.png?v=16'],
+    [sprVolkov, './assets/sprites/volkov_topdown.png?v=23'],
     [sprDoorWood, './assets/sprites/door_wood.png?v=14'],
     [sprDoorMetal, './assets/sprites/door_metal.png?v=14'],
     [sprCellBarsTop, './assets/sprites/cell_bars_top.png?v=14'],
     [new Image(), './assets/booth/booth_empty.jpg?v=17'],
     [new Image(), './assets/booth/booth_zina.jpg?v=17'],
+    [new Image(), './assets/booth/booth_volkov.jpg?v=23'],
     [new Image(), './assets/booth/folder_bg.jpg?v=20']
   ];
 
@@ -112,10 +115,10 @@ window.OtdelGame = (() => {
   function makeDoors() {
     return [
       // Pixel-verified exact doorway gaps on ch1_map.jpg (ZERO overlap onto brick or black wall caps!)
-      { id: 'front',   name: 'Входная дверь',    x: 1244, y: 688, len: 66,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'metal' },
+      { id: 'front',   name: 'Входная дверь',    x: 1244, y: 685, len: 70,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'metal' },
       { id: 'duty',    name: 'Дверь в дежурку',  x: 1666, y: 498, len: 122, dir: 'h', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'wood' },
-      { id: 'cell',    name: 'Дверь в КПЗ',      x: 1869, y: 398, len: 58,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'metal' },
-      { id: 'utility', name: 'Дверь в подсобку', x: 2005, y: 691, len: 62,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'wood' },
+      { id: 'cell',    name: 'Дверь в КПЗ',      x: 1869, y: 394, len: 64,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'metal' },
+      { id: 'utility', name: 'Дверь в подсобку', x: 2005, y: 685, len: 70,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'wood' },
       { id: 'bars',    name: 'Решётка камеры',   x: 2008, y: 322, len: 122, dir: 'h', slide: 1,  auto: false, open: false, anim: 0, closeTimer: 0, kind: 'bars' }
     ];
   }
@@ -145,13 +148,28 @@ window.OtdelGame = (() => {
     flashlight: false, wetSteps: 8, indoors: false
   };
   const cam = { x: 615, y: 632, zoom: 0.65 };
-  const sem = { x: 1536, y: 216, talked: false, reportedZina: false };
+  const sem = { x: 1536, y: 216, talked: false, reportedZina: false, reportedVolkov: false };
 
   const zina = {
     state: 'hidden', // 'hidden' | 'entering' | 'waiting' | 'leaving' | 'gone'
     x: 1080, y: 716, angle: 0, speed: 102,
     waypoints: [], wpIdx: 0, walkPhase: 0
   };
+
+  const volkov = {
+    state: 'hidden', // 'hidden' | 'entering' | 'waiting' | 'to_cell' | 'in_cell' | 'locked' | 'leaving' | 'gone'
+    decision: null,  // 'arrest' | 'release'
+    x: 1080, y: 716, angle: 0, speed: 112,
+    waypoints: [], wpIdx: 0, walkPhase: 0
+  };
+
+  const finale = {
+    state: 'idle', // 'idle' | 'ringing' | 'done'
+    ringCooldown: 0
+  };
+  let volkovTimer = null;
+  let finaleTimer = null;
+  let lastActionKey = '';
 
   // World-space floating speech bubbles (non-blocking!)
   const floatBubbles = [];
@@ -184,8 +202,13 @@ window.OtdelGame = (() => {
     talk: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
     window: '<rect x="3" y="4" width="18" height="14" rx="1"/><line x1="9" y1="4" x2="9" y2="18"/><line x1="15" y1="4" x2="15" y2="18"/><line x1="2" y1="21" x2="22" y2="21"/>',
     power: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
-    bars: '<rect x="4" y="4" width="16" height="16"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/>'
+    bars: '<rect x="4" y="4" width="16" height="16"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/>',
+    phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/>'
   };
+  const chapterEndOverlay = document.getElementById('chapterEndOverlay');
+  const chapterEndSummary = document.getElementById('chapterEndSummary');
+  const chEndExploreBtn = document.getElementById('chEndExploreBtn');
+  const chEndMenuBtn = document.getElementById('chEndMenuBtn');
   const hudFlashBtn = document.getElementById('hudFlashBtn');
   const dlgBar = document.getElementById('dlgBar');
   const dlgPort = document.getElementById('dlgPort');
@@ -273,6 +296,8 @@ window.OtdelGame = (() => {
           closeBreaker(true);
           addBubble(sem.x, sem.y - 26, 'Семёныч', 'Вот, другое дело! Теперь и приёмную видно.', 3.8);
           clearTimeout(zinaTimer);
+    clearTimeout(volkovTimer);
+    clearTimeout(finaleTimer);
           zinaTimer = setTimeout(() => {
             if (running) spawnBabaZina();
           }, 5500);
@@ -426,6 +451,104 @@ window.OtdelGame = (() => {
     zina.walkPhase += step * 0.06;
   }
 
+
+  function spawnVolkov() {
+    if (!running || volkov.state !== 'hidden') return;
+    volkov.state = 'entering';
+    volkov.x = 1090; volkov.y = 718; volkov.angle = 0; volkov.walkPhase = 0;
+    volkov.waypoints = [
+      { x: 1210, y: 718 },
+      { x: 1355, y: 718 },
+      { x: 1412, y: 604, faceAngle: -Math.PI / 2 }
+    ];
+    volkov.wpIdx = 0;
+    hudTime.textContent = '22:10';
+    hudTask.textContent = 'Подойти к окошку · Новый посетитель';
+    window.OtdelAudio.sfx('door');
+    addBubble(1280, 690, 'Мужчина в дождевике', 'Дежурный, есть кто? По пропуску я!', 3.2);
+  }
+
+  function handleVolkovDecision(res) {
+    volkov.decision = res.decision;
+    if (res.decision === 'arrest') {
+      const barsDoor = doors.find((d) => d.id === 'bars');
+      if (barsDoor) barsDoor.open = true;
+      volkov.state = 'to_cell';
+      volkov.waypoints = [
+        { x: 1520, y: 600 },
+        { x: 1726, y: 580 },
+        { x: 1726, y: 426 },
+        { x: 1869, y: 426 },
+        { x: 1960, y: 426 },
+        { x: 2068, y: 390 },
+        { x: 2068, y: 225, faceAngle: Math.PI / 2 }
+      ];
+      volkov.wpIdx = 0;
+      hudTime.textContent = '22:25';
+      hudTask.textContent = 'Запереть решётку КПЗ за Волковым';
+      addBubble(volkov.x, volkov.y - 44, 'Волков', 'Ладно, иду-иду в клетку… Вот же влип.', 3.2);
+    } else {
+      volkov.state = 'leaving';
+      volkov.waypoints = [
+        { x: 1385, y: 718 },
+        { x: 1210, y: 718 },
+        { x: 1010, y: 718 }
+      ];
+      volkov.wpIdx = 0;
+      hudTime.textContent = '22:22';
+      hudTask.textContent = 'Доложить Семёнычу о посетителе';
+    }
+  }
+
+  function updateVolkov(dt) {
+    if (volkov.state !== 'entering' && volkov.state !== 'leaving' && volkov.state !== 'to_cell') return;
+    const wp = volkov.waypoints[volkov.wpIdx];
+    if (!wp) return;
+    const dx = wp.x - volkov.x;
+    const dy = wp.y - volkov.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 8) {
+      volkov.x = wp.x; volkov.y = wp.y;
+      if (typeof wp.faceAngle === 'number') volkov.angle = wp.faceAngle;
+      volkov.wpIdx++;
+      if (volkov.wpIdx >= volkov.waypoints.length) {
+        if (volkov.state === 'entering') {
+          volkov.state = 'waiting';
+          addBubble(volkov.x, volkov.y - 46, 'Сергей Волков', 'Командир, подойди к окошку — дело минутное!', 3.2);
+        } else if (volkov.state === 'to_cell') {
+          volkov.state = 'in_cell';
+          addBubble(volkov.x, volkov.y - 42, 'Волков', 'Ну вот, зашёл. Доволен, стажёр?', 3.0);
+        } else {
+          volkov.state = 'gone';
+        }
+      }
+      return;
+    }
+    const step = Math.min(dist, volkov.speed * dt);
+    volkov.x += (dx / dist) * step;
+    volkov.y += (dy / dist) * step;
+    volkov.angle = angleLerp(volkov.angle, Math.atan2(dy, dx), dt * 8);
+    volkov.walkPhase += step * 0.06;
+  }
+
+  function startFinaleCall() {
+    if (!running || finale.state !== 'idle') return;
+    finale.state = 'ringing';
+    finale.ringCooldown = 0;
+    hudTime.textContent = '23:40';
+    hudTask.textContent = 'Снять трубку · Звонит телефон в дежурке';
+    window.OtdelAudio.sfx('phone_ring');
+    addBubble(sem.x + 48, sem.y + 40, 'Семёныч', 'Макс, телефон разрывается! Бери трубку!', 3.6);
+  }
+
+  function showChapterEnd() {
+    const arrested = volkov.state === 'locked';
+    chapterEndSummary.innerHTML = arrested
+      ? 'Вы восстановили свет в отделе, приняли заявление Бабы Зины, разоблачили поддельный наряд ЖЭК №4 и <b>задержали Сергея Волкова в КПЗ</b>.<br/><br/>Но в 23:40 поступила тревога — у подвала дома №14 двое режут замок.'
+      : 'Вы восстановили свет в отделе и приняли заявление Бабы Зины, но <b>отпустили Сергея Волкова</b>.<br/><br/>В 23:40 раздался тревожный звонок — у подвала дома №14 двое прямо сейчас режут замок.';
+    chapterEndOverlay.hidden = false;
+  }
+
   function isInsideBuilding(x, y) {
     return x >= BLDG.x && x <= BLDG.x + BLDG.w && y >= BLDG.y && y <= BLDG.y + BLDG.h;
   }
@@ -455,6 +578,9 @@ window.OtdelGame = (() => {
     if (zina.state === 'waiting' || zina.state === 'entering' || zina.state === 'leaving') {
       if (Math.hypot(nx - zina.x, ny - zina.y) < (r + 24)) return true;
     }
+    if (volkov.state === 'waiting' || volkov.state === 'entering' || volkov.state === 'leaving' || volkov.state === 'to_cell' || volkov.state === 'in_cell' || volkov.state === 'locked') {
+      if (Math.hypot(nx - volkov.x, ny - volkov.y) < (r + 24)) return true;
+    }
     return false;
   }
 
@@ -463,6 +589,9 @@ window.OtdelGame = (() => {
     const actors = [{ x: player.x, y: player.y }];
     if (zina.state === 'entering' || zina.state === 'leaving') {
       actors.push({ x: zina.x, y: zina.y });
+    }
+    if (volkov.state === 'entering' || volkov.state === 'leaving' || volkov.state === 'to_cell') {
+      actors.push({ x: volkov.x, y: volkov.y });
     }
 
     for (const d of doors) {
@@ -546,28 +675,102 @@ window.OtdelGame = (() => {
           label: d.open ? 'Закрыть КПЗ' : 'Открыть КПЗ', icon: 'bars', wx: cx, wy: cy - 36,
           run: () => {
             if (d.open) {
-              // Ensure Maks is clear of the sliding bars before closing
-              const dr = { x: d.x, y: d.y - 16, w: d.len, h: 32 };
-              if (circleIntersectsRect(player.x, player.y, player.r + 6, dr)) {
-                player.y += (player.y < d.y ? -38 : 38);
+              // Only nudge gently to the rail edge if Maks is genuinely standing inside the sliding bar line
+              const dr = { x: d.x, y: d.y - 6, w: d.len, h: 12 };
+              if (circleIntersectsRect(player.x, player.y, player.r - 2, dr)) {
+                player.y = player.y < d.y ? (d.y - player.r - 9) : (d.y + player.r + 9);
               }
             }
             d.open = !d.open;
-            window.OtdelAudio.sfx('door');
+            if (!d.open && volkov.state === 'in_cell') {
+              volkov.state = 'locked';
+              window.OtdelAudio.sfx('jail_lock');
+              hudTime.textContent = '22:28';
+              hudTask.textContent = 'Доложить Семёнычу о задержании';
+              addBubble(volkov.x, volkov.y - 44, 'Волков', 'Эй! Вы пожалеете ещё, сержант…', 3.4);
+            } else {
+              window.OtdelAudio.sfx('door');
+            }
           }
         };
       }
     }
 
-    // Semyonych in Duty Office
+    // Semyonych & Desk Phone in Duty Office
     const distSem = Math.hypot(player.x - 1540, player.y - 380);
-    if (distSem < 130 && player.indoors && player.y < 480 && player.x < 1850) {
-      if (zina.state === 'leaving' || zina.state === 'gone') {
+    if (distSem < 135 && player.indoors && player.y < 480 && player.x < 1850) {
+      if (finale.state === 'ringing') {
+        best = {
+          label: 'Снять трубку', icon: 'phone', wx: sem.x + 56, wy: sem.y + 30,
+          run: () => {
+            finale.state = 'done';
+            window.OtdelAudio.sfx('phone_dial');
+            const arrested = volkov.state === 'locked';
+            showDialogue([
+              {
+                name: 'Баба Зина · По телефону',
+                portrait: './assets/portraits/semenych.jpg',
+                text: 'Сынок, скорее!! У 14-го дома двое в подвал замок режут! Фонарями светят, мне страшно!'
+              },
+              {
+                name: 'Макс',
+                portrait: './assets/portraits/maks.png',
+                text: 'Зинаида Петровна, не выходите из квартиры, дверь на замок! Мы выезжаем!'
+              },
+              {
+                name: 'Семёныч',
+                portrait: './assets/portraits/semenych.jpg',
+                text: arrested
+                  ? 'Подъём, стажёр! Хватаю ключи от УАЗика — выезжаем на 14-й прямо сейчас! А этот в клетке никуда не денется, наряд заберёт.'
+                  : 'Подъём, стажёр! Чёрт, зря того типа отпустили — небось он там и крутится! Хватаю ключи от УАЗика, погнали на 14-й!'
+              }
+            ], () => {
+              hudTask.textContent = 'Глава I завершена · Выезд на дом №14';
+              showChapterEnd();
+            });
+          }
+        };
+      } else if ((volkov.state === 'locked' || volkov.state === 'leaving' || volkov.state === 'gone') && !sem.reportedVolkov) {
+        best = {
+          label: 'Доложить', icon: 'talk', wx: sem.x, wy: sem.y - 44,
+          run: () => {
+            sem.reportedVolkov = true;
+            const arrested = volkov.state === 'locked';
+            showDialogue(arrested ? [
+              {
+                name: 'Макс',
+                portrait: './assets/portraits/maks.png',
+                text: 'Семёныч, задержал Сергея Волкова в КПЗ. Прикинулся техником ЖЭК №4, наряд без печати — я прозвонил диспетчера, он уволен год назад.'
+              },
+              {
+                name: 'Семёныч',
+                portrait: './assets/portraits/semenych.jpg',
+                text: 'Красавец, стажёр! Хватка есть. Значит, у 14-го дома точно что-то мутят… Сиди пока на телефоне, чую — ночь ещё не кончилась.'
+              }
+            ] : [
+              {
+                name: 'Макс',
+                portrait: './assets/portraits/maks.png',
+                text: 'Семёныч, заходил некий Сергей Волков по утере пропуска возле 14-го дома. Показал наряд ЖЭК №4 — я его отпустил.'
+              },
+              {
+                name: 'Семёныч',
+                portrait: './assets/portraits/semenych.jpg',
+                text: 'В тёмном дождевике у 14-го дома?! Ох, зря ты его отпустил без проверки, стажёр… Ладно, гляди в оба — не к добру это.'
+              }
+            ], () => {
+              hudTask.textContent = 'Дежурить · Ожидать вызова';
+              clearTimeout(finaleTimer);
+              finaleTimer = setTimeout(startFinaleCall, 3800);
+            });
+          }
+        };
+      } else if ((zina.state === 'leaving' || zina.state === 'gone') && !sem.reportedZina) {
         best = {
           label: 'Доложить', icon: 'talk', wx: sem.x, wy: sem.y - 44,
           run: () => {
             sem.reportedZina = true;
-            hudTask.textContent = 'Смена 1 · Улика №7 записана в дело';
+            hudTask.textContent = 'Ждать следующего посетителя';
             showDialogue([
               {
                 name: 'Макс',
@@ -579,7 +782,10 @@ window.OtdelGame = (() => {
                 portrait: './assets/portraits/semenych.jpg',
                 text: 'Бирка №7? Хм… Такие вешали на технические ключи от старых подвалов ещё в 90-х. Заноси в журнал — скоро ещё посетитель подойдёт, будь начеку.'
               }
-            ]);
+            ], () => {
+              clearTimeout(volkovTimer);
+              volkovTimer = setTimeout(spawnVolkov, 3200);
+            });
           }
         };
       } else if (!sem.talked) {
@@ -630,6 +836,17 @@ window.OtdelGame = (() => {
             joy.active = false; joy.dx = 0; joy.dy = 0;
             window.OtdelBooth.openBabaZina({
               onComplete: () => { sendBabaZinaHome(); },
+              onClose: () => {}
+            });
+          }
+        };
+      } else if (volkov.state === 'waiting') {
+        best = {
+          label: 'К окошку', icon: 'window', wx: 1408, wy: 452,
+          run: () => {
+            joy.active = false; joy.dx = 0; joy.dy = 0;
+            window.OtdelBooth.openVolkov({
+              onComplete: (res) => { handleVolkovDecision(res); },
               onClose: () => {}
             });
           }
@@ -737,16 +954,26 @@ window.OtdelGame = (() => {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.40)';
     ctx.fillRect(1, 3, d.len - 2, 10);
 
-    // Muted, grounded top-down door leaf (no bright glowing edge or protruding yellow handles!)
-    const leafCol = d.kind === 'wood' ? '#36261b' : '#252c34';
-    const edgeCol = d.kind === 'wood' ? '#4a3526' : '#36404b';
-    ctx.fillStyle = leafCol;
-    ctx.fillRect(0, -4.5, d.len, 9);
-    ctx.strokeStyle = '#0c0e12';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(0, -4.5, d.len, 9);
-    ctx.fillStyle = edgeCol;
-    ctx.fillRect(2, -3, d.len - 4, 2);
+    // Grounded textured door leaf (sprDoorWood / sprDoorMetal) with muted lighting, hinges & subtle handle
+    const spr = d.kind === 'wood' ? sprDoorWood : sprDoorMetal;
+    const thick = 12;
+    if (spr.complete && spr.naturalWidth) {
+      ctx.drawImage(spr, 0, -thick * 0.5, d.len, thick);
+      ctx.fillStyle = 'rgba(6, 9, 14, 0.34)';
+      ctx.fillRect(0, -thick * 0.5, d.len, thick);
+    } else {
+      ctx.fillStyle = d.kind === 'wood' ? '#36261b' : '#252c34';
+      ctx.fillRect(0, -thick * 0.5, d.len, thick);
+    }
+    ctx.strokeStyle = '#0b0e12';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(0, -thick * 0.5, d.len, thick);
+    // Subtle dark hinge pin & muted side handle (no neon yellow!)
+    ctx.fillStyle = '#181d24';
+    ctx.fillRect(2, -thick * 0.5 - 1, 5, thick + 2);
+    ctx.fillStyle = d.kind === 'wood' ? '#8c7248' : '#768290';
+    ctx.fillRect(d.len - 12, thick * 0.5 - 1, 7, 3.2);
+    ctx.fillRect(d.len - 12, -thick * 0.5 - 2.2, 7, 3.2);
     ctx.restore();
   }
 
@@ -836,6 +1063,14 @@ window.OtdelGame = (() => {
       }
 
       updateZina(dt);
+      updateVolkov(dt);
+      if (finale.state === 'ringing') {
+        finale.ringCooldown += dt;
+        if (finale.ringCooldown > 4.6) {
+          finale.ringCooldown = 0;
+          window.OtdelAudio.sfx('phone_ring');
+        }
+      }
       updateDoors(dt);
 
       // Update Hall & Duty Window live lighting (with realistic fluorescent flicker!)
@@ -869,7 +1104,9 @@ window.OtdelGame = (() => {
 
     activePrompt = !inputBlocked ? findNearbyAction() : null;
     if (activePrompt) {
-      if (hudActionLabel.textContent !== activePrompt.label) {
+      const actKey = activePrompt.label + '|' + activePrompt.icon;
+      if (lastActionKey !== actKey) {
+        lastActionKey = actKey;
         hudActionLabel.textContent = activePrompt.label;
         hudActionIcon.innerHTML = ACT_ICONS[activePrompt.icon] || ACT_ICONS.talk;
       }
@@ -952,7 +1189,8 @@ window.OtdelGame = (() => {
     }
 
     // Breaker Box objective pulse in Utility Room when task is active
-    if (player.indoors && sem.talked && !breaker.completed) {
+    const hasPromptAt = (tx, ty) => activePrompt && typeof activePrompt.wx === 'number' && Math.hypot(activePrompt.wx - tx, activePrompt.wy - ty) < 75;
+    if (player.indoors && sem.talked && !breaker.completed && !hasPromptAt(2092, 578)) {
       const pulse = 0.5 + Math.sin(now * 0.0065) * 0.4;
       ctx.save();
       ctx.fillStyle = `rgba(255, 206, 115, ${pulse.toFixed(2)})`;
@@ -975,8 +1213,8 @@ window.OtdelGame = (() => {
       ctx.drawImage(sprSemDesk, -sw / 2, -sh / 2, sw, sh);
       ctx.restore();
 
-      const needSem = player.indoors && (!sem.talked || ((zina.state === 'leaving' || zina.state === 'gone') && !sem.reportedZina));
-      if (needSem) {
+      const needSem = player.indoors && (!sem.talked || ((zina.state === 'leaving' || zina.state === 'gone') && !sem.reportedZina) || ((volkov.state === 'locked' || volkov.state === 'leaving' || volkov.state === 'gone') && !sem.reportedVolkov));
+      if (needSem && !hasPromptAt(sem.x, sem.y - 44)) {
         const pulse = 0.55 + Math.sin(now * 0.005) * 0.35;
         ctx.fillStyle = `rgba(255, 226, 165, ${pulse.toFixed(2)})`;
         ctx.beginPath(); ctx.arc(sem.x, sem.y - 52, 5.5, 0, Math.PI * 2); ctx.fill();
@@ -995,11 +1233,41 @@ window.OtdelGame = (() => {
       ctx.drawImage(sprZina, -zsz / 2, -zsz / 2, zsz, zsz);
       ctx.restore();
 
-      if (zina.state === 'waiting') {
+      if (zina.state === 'waiting' && !hasPromptAt(1408, 452)) {
         const pulse = 0.55 + Math.sin(now * 0.006) * 0.35;
         ctx.fillStyle = `rgba(255, 226, 165, ${pulse.toFixed(2)})`;
         ctx.beginPath(); ctx.arc(1408, 456, 6, 0, Math.PI * 2); ctx.fill();
       }
+    }
+
+
+    // Sergey Volkov NPC (Visit 2)
+    if (volkov.state !== 'hidden' && volkov.state !== 'gone' && sprVolkov.complete && sprVolkov.naturalWidth) {
+      ctx.save();
+      ctx.translate(volkov.x, volkov.y);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
+      ctx.beginPath(); ctx.ellipse(4, 6, 26, 23, 0, 0, Math.PI * 2); ctx.fill();
+      const vSway = (volkov.state === 'entering' || volkov.state === 'leaving' || volkov.state === 'to_cell') ? Math.sin(volkov.walkPhase) * 0.055 : 0;
+      ctx.rotate(volkov.angle + Math.PI / 2 + vSway);
+      const vsz = 100;
+      ctx.drawImage(sprVolkov, -vsz / 2, -vsz / 2, vsz, vsz);
+      ctx.restore();
+
+      if (volkov.state === 'waiting' && !hasPromptAt(1408, 452)) {
+        const pulse = 0.55 + Math.sin(now * 0.006) * 0.35;
+        ctx.fillStyle = `rgba(255, 226, 165, ${pulse.toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(1408, 456, 6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Ringing phone pulse on Semyonych's desk during 23:40 finale
+    if (finale.state === 'ringing' && !hasPromptAt(sem.x + 56, sem.y + 30)) {
+      const pulse = 0.45 + Math.abs(Math.sin(now * 0.012)) * 0.55;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 198, 102, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sem.x + 56, sem.y + 30, 8 + pulse * 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
     }
 
     // Maks
@@ -1293,7 +1561,14 @@ window.OtdelGame = (() => {
     enteredOutpost = false;
     sem.talked = false;
     sem.reportedZina = false;
+    sem.reportedVolkov = false;
     zina.state = 'hidden';
+    volkov.state = 'hidden';
+    volkov.decision = null;
+    finale.state = 'idle';
+    finale.ringCooldown = 0;
+    lastActionKey = '';
+    if (chapterEndOverlay) chapterEndOverlay.hidden = true;
     footprints.length = 0;
     floatBubbles.length = 0;
     dlgBar.hidden = true;
@@ -1380,6 +1655,8 @@ window.OtdelGame = (() => {
       window.OtdelAudio.setIndoors(false);
     });
     document.getElementById('pauseExit').addEventListener('click', stop);
+    if (chEndExploreBtn) chEndExploreBtn.addEventListener('click', () => { chapterEndOverlay.hidden = true; window.OtdelAudio.sfx('back'); });
+    if (chEndMenuBtn) chEndMenuBtn.addEventListener('click', () => { chapterEndOverlay.hidden = true; stop(); });
     bindBreakerControls();
   }
 
@@ -1421,8 +1698,11 @@ window.OtdelGame = (() => {
   function stop() {
     window.OtdelAudio.sfx('back');
     clearTimeout(zinaTimer);
+    clearTimeout(volkovTimer);
+    clearTimeout(finaleTimer);
     clearInterval(dlgTypeTimer);
     dlgTypeTimer = null;
+    if (chapterEndOverlay) chapterEndOverlay.hidden = true;
     const fade = document.getElementById('fadeOverlay');
     fade.classList.add('active');
     setTimeout(() => {
