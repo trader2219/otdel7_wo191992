@@ -3,6 +3,7 @@ window.OtdelBooth = (() => {
   const visitorImg = document.getElementById('boothVisitorImg');
   const speaker = document.getElementById('boothSpeaker');
   const lineEl = document.getElementById('boothLine');
+  const dlgBox = document.getElementById('boothDialogue');
   const qRow = document.getElementById('boothQuestions');
   const docBody = document.getElementById('boothDocBody');
   const docSign = document.getElementById('boothDocSign');
@@ -16,6 +17,40 @@ window.OtdelBooth = (() => {
   let onCloseCb = null;
   let clueMarked = false;
   let stamped = false;
+
+  // Smooth typewriter for cinematic subtitles
+  let fullText = '';
+  let typeTimer = null;
+
+  function setSubtitle(speakerText, text) {
+    if (speakerText) speaker.textContent = speakerText;
+    clearInterval(typeTimer);
+    fullText = text;
+    lineEl.textContent = '';
+    let idx = 0;
+    typeTimer = setInterval(() => {
+      idx += 2;
+      if (idx >= fullText.length) {
+        lineEl.textContent = fullText;
+        clearInterval(typeTimer);
+        typeTimer = null;
+      } else {
+        lineEl.textContent = fullText.slice(0, idx);
+      }
+    }, 24);
+  }
+
+  function finishSubtitle() {
+    if (typeTimer) {
+      clearInterval(typeTimer);
+      typeTimer = null;
+      lineEl.textContent = fullText;
+    }
+  }
+
+  dlgBox.addEventListener('click', (e) => {
+    if (!e.target.closest('button')) finishSubtitle();
+  });
 
   function openFolder() {
     overlay.classList.add('folder-open');
@@ -35,10 +70,9 @@ window.OtdelBooth = (() => {
 
     overlay.classList.remove('folder-open');
     visitorImg.src = './assets/booth/booth_zina.jpg?v=17';
-    visitorImg.classList.remove('present');
+    visitorImg.classList.remove('present', 'leaving');
 
-    speaker.textContent = 'Баба Зина · Заявитель';
-    lineEl.textContent = 'Сынок, слава богу, ты на месте! Положила заявление прямо на стол под лоток — посмотри, пожалуйста, там всё написала.';
+    setSubtitle('Баба Зина · Заявитель', 'Сынок, слава богу, ты на месте! Положила заявление прямо на стол под лоток — посмотри, пожалуйста, там всё написала.');
     stampEl.hidden = true;
     acceptBtn.disabled = false;
     acceptBtn.textContent = 'Принять · Печать';
@@ -47,7 +81,7 @@ window.OtdelBooth = (() => {
       Прошу принять меры! Сегодня, около <b>20:40</b>, у входа в подвал дома №14 (со стороны гаражей) я видела незнакомого мужчину в тёмном дождевике и кепке.<br/><br/>
       Он перебирал <span class="clue-word" id="clueKey7">связку старых ключей с медной биркой «№7»</span> и пытался открыть навесной замок. Когда я крикнула из окна, он резко ушёл в сторону пустыря.
     `;
-    docSign.textContent = 'Кузнецова З.П. · 21:18';
+    docSign.textContent = 'Кузнецова З.П. · 21:20';
 
     qRow.innerHTML = `
       <button class="booth-q-btn" id="qFace">Лицо разглядели?</button>
@@ -56,25 +90,32 @@ window.OtdelBooth = (() => {
 
     const clueEl = document.getElementById('clueKey7');
     clueEl.addEventListener('click', () => {
+      if (clueMarked) return;
       clueMarked = true;
       clueEl.classList.add('marked');
       window.OtdelAudio.sfx('paper');
-      lineEl.textContent = 'Вот-вот, сынок! Прямо медная такая бирка с семёркой, как от старых гаражей или котельной. Я её сразу заметила под фонарём!';
+      setSubtitle('Баба Зина · Заявитель', 'Вот-вот, сынок! Прямо медная такая бирка с семёркой, как от старых гаражей или котельной. Я её сразу заметила под фонарём!');
     });
 
-    document.getElementById('qFace').addEventListener('click', () => {
+    const qFace = document.getElementById('qFace');
+    const qKeys = document.getElementById('qKeys');
+
+    qFace.addEventListener('click', () => {
+      if (qFace.classList.contains('asked')) return;
+      qFace.classList.add('asked');
       window.OtdelAudio.sfx('tap');
-      lineEl.textContent = 'Да куда там, ливень же стеной! Козырёк низко натянут, только походку запомнила — чуть прихрамывает на правую ногу.';
+      setSubtitle('Баба Зина · Заявитель', 'Да куда там, ливень же стеной! Козырёк низко натянут, только походку запомнила — чуть прихрамывает на правую ногу.');
     });
 
-    document.getElementById('qKeys').addEventListener('click', () => {
+    qKeys.addEventListener('click', () => {
+      if (qKeys.classList.contains('asked')) return;
+      qKeys.classList.add('asked');
       window.OtdelAudio.sfx('tap');
-      lineEl.textContent = 'Открой заявление на столе и нажми на слова про ключи, чтобы в дело внести. В прошлый вторник такая же связка у «сантехника» мелькала!';
+      setSubtitle('Баба Зина · Заявитель', 'Открой заявление на столе и нажми на слова про ключи, чтобы в дело внести. В прошлый вторник такая же связка у «сантехника» мелькала!');
     });
 
     overlay.hidden = false;
     window.OtdelAudio.sfx('footstep_in');
-    // Smooth arrival step up to the glass
     requestAnimationFrame(() => {
       setTimeout(() => visitorImg.classList.add('present'), 80);
     });
@@ -90,24 +131,31 @@ window.OtdelBooth = (() => {
     stampEl.hidden = false;
     acceptBtn.disabled = true;
     acceptBtn.textContent = 'Заявление принято';
+    qRow.innerHTML = '';
     window.OtdelAudio.sfx('stamp');
-    lineEl.textContent = 'Спасибо тебе, милый! Храни вас бог в такую ночь. Пойду я домой, а то промокну совсем.';
+    setSubtitle('Баба Зина · Заявитель', 'Спасибо тебе, милый! Храни вас бог в такую ночь. Пойду я домой, а то промокну совсем.');
 
-    // Smoothly close folder, fade Baba Zina away into the dim reception hall, then return to top-down!
     setTimeout(() => {
       overlay.classList.remove('folder-open');
-    }, 850);
+    }, 950);
+
     setTimeout(() => {
       window.OtdelAudio.sfx('footstep_in');
       visitorImg.classList.remove('present');
-    }, 1150);
+      visitorImg.classList.add('leaving');
+      setTimeout(() => window.OtdelAudio.sfx('footstep_in'), 380);
+    }, 1550);
+
     setTimeout(() => {
+      clearInterval(typeTimer);
       overlay.hidden = true;
       if (onCompleteCb) onCompleteCb(clueMarked);
-    }, 1950);
+    }, 2850);
   }
 
   function close() {
+    if (stamped) return;
+    clearInterval(typeTimer);
     overlay.classList.remove('folder-open');
     overlay.hidden = true;
     window.OtdelAudio.sfx('back');
@@ -119,18 +167,17 @@ window.OtdelBooth = (() => {
   acceptBtn.addEventListener('click', doStamp);
   closeBtn.addEventListener('click', close);
 
-  // Interactive hotspots on the painted booth props
   document.getElementById('spotFolders').addEventListener('click', () => {
     overlay.classList.contains('folder-open') ? closeFolder() : openFolder();
   });
   document.getElementById('spotStamp').addEventListener('click', doStamp);
   document.getElementById('spotPhone').addEventListener('click', () => {
     window.OtdelAudio.sfx('step');
-    lineEl.textContent = 'Семёныч (по внутреннему): «Макс, по телефону сейчас пробивать некого — прими заявление на столе и поставь печать».';
+    setSubtitle('Семёныч · По внутреннему', '«Макс, по телефону сейчас пробивать некого — прими заявление на столе и поставь печать».');
   });
   document.getElementById('spotNotice').addEventListener('click', () => {
     window.OtdelAudio.sfx('paper');
-    lineEl.textContent = 'Записка на стене: «Сводка · 14.11 — из котельной у гаражей пропала связка служебных ключей с медной биркой».';
+    setSubtitle('Сводка на стене', '«14.11 — из котельной у гаражей пропала связка служебных ключей с медной биркой».');
   });
 
   return { openBabaZina, close, isOpen: () => !overlay.hidden };

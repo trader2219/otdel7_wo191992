@@ -268,6 +268,34 @@ window.OtdelAudio = (() => {
       const ng = ctx.createGain(); ng.gain.setValueAtTime(0.065, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
       ns.connect(bp); bp.connect(ng); ng.connect(sfxMaster);
       ns.start(now); ns.stop(now + 0.10);
+    } else if (type === 'breaker') {
+      const osc = ctx.createOscillator(), og = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(58, now + 0.055);
+      og.gain.setValueAtTime(0.18, now);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      osc.connect(og); og.connect(sfxMaster);
+      osc.start(now); osc.stop(now + 0.07);
+      if (clickNoiseBuf) {
+        const ns = ctx.createBufferSource(); ns.buffer = clickNoiseBuf;
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800;
+        const ng = ctx.createGain(); ng.gain.setValueAtTime(0.14, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+        ns.connect(bp); bp.connect(ng); ng.connect(sfxMaster);
+        ns.start(now); ns.stop(now + 0.04);
+      }
+    } else if (type === 'lamp_on') {
+      const osc = ctx.createOscillator(), og = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(100, now);
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 260; bp.Q.value = 3;
+      og.gain.setValueAtTime(0.001, now);
+      og.gain.linearRampToValueAtTime(0.09, now + 0.08);
+      og.gain.linearRampToValueAtTime(0.02, now + 0.16);
+      og.gain.linearRampToValueAtTime(0.08, now + 0.24);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+      osc.connect(bp); bp.connect(og); og.connect(sfxMaster);
+      osc.start(now); osc.stop(now + 0.68);
     } else if (type === 'flashlight') {
       const osc = ctx.createOscillator(), og = ctx.createGain();
       osc.type = 'square';

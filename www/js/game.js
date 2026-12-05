@@ -32,7 +32,8 @@ window.OtdelGame = (() => {
     [sprDoorMetal, './assets/sprites/door_metal.png?v=14'],
     [sprCellBarsTop, './assets/sprites/cell_bars_top.png?v=14'],
     [new Image(), './assets/booth/booth_empty.jpg?v=17'],
-    [new Image(), './assets/booth/booth_zina.jpg?v=17']
+    [new Image(), './assets/booth/booth_zina.jpg?v=17'],
+    [new Image(), './assets/booth/folder_bg.jpg?v=18']
   ];
 
   function preloadAssets(onProgress, onDone) {
@@ -106,13 +107,15 @@ window.OtdelGame = (() => {
 
   const SOLIDS = [...WALLS, ...PROPS];
 
+  // Normal doors are AUTO-OPENING with ZERO blocking collider when moving/near!
+  // Only the Holding Cell sliding bars ('bars') requires manual toggle.
   function makeDoors() {
     return [
-      { id: 'front',   name: 'Входная дверь',    x: 1244, y: 672, len: 92,  dir: 'v', swing: -1, open: false, anim: 0, kind: 'metal' },
-      { id: 'duty',    name: 'Дверь в дежурку',  x: 1666, y: 498, len: 122, dir: 'h', swing: -1, open: false, anim: 0, kind: 'wood' },
-      { id: 'cell',    name: 'Дверь в КПЗ',      x: 1869, y: 396, len: 70,  dir: 'v', swing: -1, open: false, anim: 0, kind: 'metal' },
-      { id: 'utility', name: 'Дверь в подсобку', x: 2005, y: 686, len: 92,  dir: 'v', swing: -1, open: false, anim: 0, kind: 'wood' },
-      { id: 'bars',    name: 'Решётка камеры',   x: 2008, y: 322, len: 122, dir: 'h', slide: 1,  open: false, anim: 0, kind: 'bars' }
+      { id: 'front',   name: 'Входная дверь',    x: 1244, y: 672, len: 92,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'metal' },
+      { id: 'duty',    name: 'Дверь в дежурку',  x: 1666, y: 498, len: 122, dir: 'h', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'wood' },
+      { id: 'cell',    name: 'Дверь в КПЗ',      x: 1869, y: 396, len: 70,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'metal' },
+      { id: 'utility', name: 'Дверь в подсобку', x: 2005, y: 686, len: 92,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'wood' },
+      { id: 'bars',    name: 'Решётка камеры',   x: 2008, y: 322, len: 122, dir: 'h', slide: 1,  auto: false, open: false, anim: 0, closeTimer: 0, kind: 'bars' }
     ];
   }
 
@@ -121,6 +124,18 @@ window.OtdelGame = (() => {
   let doors = [];
   let interiorDark = 0.85;
   let exteriorDark = 0.0;
+
+  // Breaker Box & Hall/Window Lighting State
+  const breaker = {
+    open: false,
+    hallSw: false,
+    windowSw: false,
+    leverOn: false,
+    completed: false,
+    hallLight: 0,       // 0..1 smooth + flicker
+    windowLight: 0,     // 0..1 smooth + flicker
+    flickerTimer: 0
+  };
 
   const player = {
     x: 920, y: 710, vx: 0, vy: 0,
@@ -131,12 +146,17 @@ window.OtdelGame = (() => {
   const cam = { x: 920, y: 710, zoom: 0.65 };
   const sem = { x: 1536, y: 216, talked: false, reportedZina: false };
 
-  // Living Visitor NPC: Baba Zina (walks from porch -> reception -> Duty Window -> leaves after statement!)
   const zina = {
     state: 'hidden', // 'hidden' | 'entering' | 'waiting' | 'leaving' | 'gone'
-    x: 1080, y: 716, angle: 0, speed: 105,
+    x: 1080, y: 716, angle: 0, speed: 102,
     waypoints: [], wpIdx: 0, walkPhase: 0
   };
+
+  // World-space floating speech bubbles (non-blocking!)
+  const floatBubbles = [];
+  function addBubble(x, y, speaker, text, duration = 3.6) {
+    floatBubbles.push({ x, y, speaker, text, life: duration, maxLife: duration });
+  }
 
   const joy = { active: false, id: null, sx: 0, sy: 0, cx: 0, cy: 0, dx: 0, dy: 0 };
   const keys = {};
@@ -148,6 +168,8 @@ window.OtdelGame = (() => {
 
   let dlgQueue = [];
   let onDlgDone = null;
+  let dlgFullText = '';
+  let dlgTypeTimer = null;
   let activePrompt = null;
   let enteredOutpost = false;
   let zinaTimer = null;
@@ -165,6 +187,17 @@ window.OtdelGame = (() => {
   const pauseMainNav = document.getElementById('pauseMainNav');
   const pauseSettings = document.getElementById('pauseSettings');
 
+  // Breaker panel DOM
+  const breakerOverlay = document.getElementById('breakerOverlay');
+  const swHall = document.getElementById('swHall');
+  const swWindow = document.getElementById('swWindow');
+  const ledHall = document.getElementById('ledHall');
+  const ledWindow = document.getElementById('ledWindow');
+  const breakerLeverTrack = document.getElementById('breakerLeverTrack');
+  const breakerLeverHandle = document.getElementById('breakerLeverHandle');
+  const breakerStatus = document.getElementById('breakerStatus');
+  const breakerCloseBtn = document.getElementById('breakerCloseBtn');
+
   function showDialogue(lines, cb = null) {
     dlgQueue = lines.slice();
     onDlgDone = cb;
@@ -172,6 +205,12 @@ window.OtdelGame = (() => {
   }
 
   function advanceDialogue() {
+    if (dlgTypeTimer) {
+      clearInterval(dlgTypeTimer);
+      dlgTypeTimer = null;
+      dlgText.textContent = dlgFullText;
+      return;
+    }
     if (!dlgQueue.length) {
       dlgBar.hidden = true;
       const fn = onDlgDone;
@@ -182,9 +221,141 @@ window.OtdelGame = (() => {
     const line = dlgQueue.shift();
     dlgPort.src = line.portrait;
     dlgName.textContent = line.name;
-    dlgText.textContent = line.text;
+    dlgFullText = line.text;
+    dlgText.textContent = '';
     dlgBar.hidden = false;
     window.OtdelAudio.sfx('tap');
+
+    let idx = 0;
+    dlgTypeTimer = setInterval(() => {
+      idx += 2;
+      if (idx >= dlgFullText.length) {
+        dlgText.textContent = dlgFullText;
+        clearInterval(dlgTypeTimer);
+        dlgTypeTimer = null;
+      } else {
+        dlgText.textContent = dlgFullText.slice(0, idx);
+      }
+    }, 22);
+  }
+
+  // --- BREAKER PANEL INTERACTION ---
+  function syncBreakerUI() {
+    swHall.classList.toggle('on', breaker.hallSw);
+    swWindow.classList.toggle('on', breaker.windowSw);
+    ledHall.classList.toggle('on', breaker.hallSw && breaker.leverOn);
+    ledWindow.classList.toggle('on', breaker.windowSw && breaker.leverOn);
+    breakerLeverTrack.classList.toggle('on', breaker.leverOn);
+    breakerLeverHandle.style.transform = breaker.leverOn ? 'translateY(-44px)' : 'translateY(44px)';
+
+    if (breaker.leverOn && breaker.hallSw && breaker.windowSw) {
+      breakerStatus.textContent = 'СЕТЬ 220В · ХОЛЛ И ОКОШКО ВКЛЮЧЕНЫ';
+      breakerStatus.classList.add('ok');
+      if (!breaker.completed) {
+        breaker.completed = true;
+        breaker.flickerTimer = 0.85;
+        window.OtdelAudio.sfx('lamp_on');
+        hudTime.textContent = '21:17';
+        hudTask.textContent = 'Вернуться в дежурку · Ждать граждан';
+
+        setTimeout(() => {
+          closeBreaker(true);
+          addBubble(sem.x, sem.y - 44, 'Семёныч', 'Вот, другое дело! Теперь и приёмную видно.', 3.8);
+          clearTimeout(zinaTimer);
+          zinaTimer = setTimeout(() => {
+            if (running) spawnBabaZina();
+          }, 5500);
+        }, 950);
+      }
+    } else if (!breaker.hallSw || !breaker.windowSw) {
+      breakerStatus.textContent = 'Сначала щёлкните автоматы «1 · ХОЛЛ» и «2 · ОКОШКО»';
+      breakerStatus.classList.remove('ok');
+    } else {
+      breakerStatus.textContent = 'Теперь потяните или нажмите главный рубильник вверх';
+      breakerStatus.classList.remove('ok');
+    }
+  }
+
+  function openBreaker() {
+    breaker.open = true;
+    joy.active = false; joy.dx = 0; joy.dy = 0;
+    breakerOverlay.hidden = false;
+    syncBreakerUI();
+    window.OtdelAudio.sfx('tap');
+  }
+
+  function closeBreaker(silent = false) {
+    breaker.open = false;
+    breakerOverlay.hidden = true;
+    if (!silent) window.OtdelAudio.sfx('back');
+  }
+
+  function bindBreakerControls() {
+    swHall.addEventListener('click', () => {
+      if (breaker.completed) return;
+      breaker.hallSw = !breaker.hallSw;
+      window.OtdelAudio.sfx('breaker');
+      if (breaker.leverOn && breaker.hallSw) {
+        breaker.flickerTimer = 0.65;
+        window.OtdelAudio.sfx('lamp_on');
+      }
+      syncBreakerUI();
+    });
+
+    swWindow.addEventListener('click', () => {
+      if (breaker.completed) return;
+      breaker.windowSw = !breaker.windowSw;
+      window.OtdelAudio.sfx('breaker');
+      if (breaker.leverOn && breaker.windowSw) {
+        breaker.flickerTimer = 0.65;
+        window.OtdelAudio.sfx('lamp_on');
+      }
+      syncBreakerUI();
+    });
+
+    // Tactile drag OR tap on the main Soviet knife-switch lever!
+    let draggingLever = false;
+    let startY = 0;
+    let movedDrag = false;
+
+    const onLeverDown = (e) => {
+      if (breaker.completed) return;
+      draggingLever = true;
+      movedDrag = false;
+      startY = e.clientY;
+      try { breakerLeverTrack.setPointerCapture(e.pointerId); } catch (_) {}
+    };
+    const onLeverMove = (e) => {
+      if (!draggingLever) return;
+      const dy = e.clientY - startY;
+      if (Math.abs(dy) > 8) movedDrag = true;
+      const base = breaker.leverOn ? -44 : 44;
+      const clamped = Math.max(-44, Math.min(44, base + dy));
+      breakerLeverHandle.style.transition = 'none';
+      breakerLeverHandle.style.transform = `translateY(${clamped}px)`;
+    };
+    const onLeverUp = (e) => {
+      if (!draggingLever) return;
+      draggingLever = false;
+      breakerLeverHandle.style.transition = '';
+      const dy = e.clientY - startY;
+      const nextOn = movedDrag ? (dy < -16 ? true : (dy > 16 ? false : breaker.leverOn)) : !breaker.leverOn;
+      if (nextOn !== breaker.leverOn) {
+        breaker.leverOn = nextOn;
+        window.OtdelAudio.sfx('breaker');
+        if (breaker.leverOn && (breaker.hallSw || breaker.windowSw)) {
+          breaker.flickerTimer = 0.75;
+          window.OtdelAudio.sfx('lamp_on');
+        }
+      }
+      syncBreakerUI();
+    };
+
+    breakerLeverTrack.addEventListener('pointerdown', onLeverDown);
+    breakerLeverTrack.addEventListener('pointermove', onLeverMove);
+    breakerLeverTrack.addEventListener('pointerup', onLeverUp);
+    breakerLeverTrack.addEventListener('pointercancel', onLeverUp);
+    breakerCloseBtn.addEventListener('click', () => closeBreaker(false));
   }
 
   function spawnBabaZina() {
@@ -192,24 +363,25 @@ window.OtdelGame = (() => {
     zina.state = 'entering';
     zina.x = 1095; zina.y = 716; zina.angle = 0;
     zina.waypoints = [
-      { x: 1210, y: 716, openFront: true },
+      { x: 1210, y: 716 },
       { x: 1385, y: 716 },
       { x: 1412, y: 604, faceAngle: -Math.PI / 2 }
     ];
     zina.wpIdx = 0;
-    hudTime.textContent = '21:18';
+    hudTime.textContent = '21:20';
     hudTask.textContent = 'Подойти к окошку · Баба Зина';
+    addBubble(sem.x, sem.y - 44, 'Семёныч', 'Макс, слышишь? Входная хлопнула — к окошку подошли!', 4.2);
   }
 
   function sendBabaZinaHome() {
     zina.state = 'leaving';
     zina.waypoints = [
       { x: 1385, y: 716 },
-      { x: 1210, y: 716, openFront: true },
+      { x: 1210, y: 716 },
       { x: 1020, y: 716 }
     ];
     zina.wpIdx = 0;
-    hudTime.textContent = '21:22';
+    hudTime.textContent = '21:24';
     hudTask.textContent = 'Доложить Семёнычу о заявлении';
   }
 
@@ -217,14 +389,6 @@ window.OtdelGame = (() => {
     if (zina.state !== 'entering' && zina.state !== 'leaving') return;
     const wp = zina.waypoints[zina.wpIdx];
     if (!wp) return;
-
-    if (wp.openFront) {
-      const front = doors.find((d) => d.id === 'front');
-      if (front && !front.open) {
-        front.open = true;
-        window.OtdelAudio.sfx('door');
-      }
-    }
 
     const dx = wp.x - zina.x;
     const dy = wp.y - zina.y;
@@ -236,12 +400,9 @@ window.OtdelGame = (() => {
       if (zina.wpIdx >= zina.waypoints.length) {
         if (zina.state === 'entering') {
           zina.state = 'waiting';
-          const front = doors.find((d) => d.id === 'front');
-          if (front && front.open) { front.open = false; window.OtdelAudio.sfx('door'); }
+          addBubble(zina.x, zina.y - 46, 'Баба Зина', 'Есть кто живой? Дежурный!', 3.2);
         } else {
           zina.state = 'gone';
-          const front = doors.find((d) => d.id === 'front');
-          if (front && front.open) { front.open = false; window.OtdelAudio.sfx('door'); }
         }
       }
       return;
@@ -265,12 +426,14 @@ window.OtdelGame = (() => {
     return (dx * dx + dy * dy) < (cr * cr);
   }
 
+  // IRON RULE: Auto-doors NEVER trap or collide with the player; only locked/manual bars block when closed!
   function isBlocked(nx, ny, r) {
     if (nx < 110 || nx > 2330 || ny < 45 || ny > 920) return true;
     for (const s of SOLIDS) {
       if (circleIntersectsRect(nx, ny, r, s)) return true;
     }
     for (const d of doors) {
+      if (d.auto) continue; // Auto-doors open effortlessly on approach — zero sticking ever!
       if (d.anim < 0.55) {
         const dr = d.dir === 'v'
           ? { x: d.x - 8, y: d.y, w: 16, h: d.len }
@@ -279,6 +442,51 @@ window.OtdelGame = (() => {
       }
     }
     return false;
+  }
+
+  // Smooth auto-opening & auto-closing for all normal doors (Maks + Baba Zina)
+  function updateDoors(dt) {
+    const actors = [{ x: player.x, y: player.y }];
+    if (zina.state === 'entering' || zina.state === 'leaving') {
+      actors.push({ x: zina.x, y: zina.y });
+    }
+
+    for (const d of doors) {
+      if (d.auto) {
+        const cx = d.dir === 'v' ? d.x : d.x + d.len * 0.5;
+        const cy = d.dir === 'v' ? d.y + d.len * 0.5 : d.y;
+        let closestActor = null;
+        let closestDist = 9999;
+        for (const a of actors) {
+          const dist = Math.hypot(a.x - cx, a.y - cy);
+          if (dist < closestDist) { closestDist = dist; closestActor = a; }
+        }
+
+        if (closestDist < 94) {
+          if (!d.open) {
+            // Swing away from whichever side the person approaches!
+            if (d.dir === 'v') {
+              d.swing = closestActor.x < d.x ? -1 : 1;
+            } else {
+              d.swing = closestActor.y > d.y ? -1 : 1;
+            }
+            d.open = true;
+            window.OtdelAudio.sfx('door');
+          }
+          d.closeTimer = 1.45;
+        } else if (d.open) {
+          d.closeTimer -= dt;
+          if (d.closeTimer <= 0 && closestDist > 108) {
+            d.open = false;
+            window.OtdelAudio.sfx('door');
+          }
+        }
+      }
+
+      const tgt = d.open ? 1 : 0;
+      const spd = d.kind === 'bars' ? 5.5 : 8.5;
+      d.anim += (tgt - d.anim) * Math.min(1, dt * spd);
+    }
   }
 
   function rayRectDist(ox, oy, dx, dy, r, maxD) {
@@ -318,15 +526,24 @@ window.OtdelGame = (() => {
     let best = null;
     let bestDist = 9999;
 
+    // Only manual doors (Holding Cell bars) need an action button!
     for (const d of doors) {
+      if (d.auto) continue;
       const cx = d.dir === 'v' ? d.x : d.x + d.len * 0.5;
       const cy = d.dir === 'v' ? d.y + d.len * 0.5 : d.y;
       const dist = Math.hypot(player.x - cx, player.y - cy);
-      if (dist < 102 && dist < bestDist) {
+      if (dist < 105 && dist < bestDist) {
         bestDist = dist;
         best = {
           label: d.open ? `Закрыть · ${d.name}` : `Открыть · ${d.name}`,
           run: () => {
+            if (d.open) {
+              // Ensure Maks is clear of the sliding bars before closing
+              const dr = { x: d.x, y: d.y - 16, w: d.len, h: 32 };
+              if (circleIntersectsRect(player.x, player.y, player.r + 6, dr)) {
+                player.y += (player.y < d.y ? -38 : 38);
+              }
+            }
             d.open = !d.open;
             window.OtdelAudio.sfx('door');
           }
@@ -352,40 +569,45 @@ window.OtdelGame = (() => {
               {
                 name: 'Семёныч',
                 portrait: './assets/portraits/semenych.jpg',
-                text: 'Бирка №7? Хм… Не нравится мне это. Заноси в журнал — дело о «Ключнике» официально открыто. Скоро к нам ещё двое подойдут, будь начеку.'
+                text: 'Бирка №7? Хм… Такие вешали на технические ключи от старых подвалов ещё в 90-х. Заноси в журнал — скоро ещё посетитель подойдёт, будь начеку.'
               }
             ]);
           }
         };
-      } else {
+      } else if (!sem.talked) {
         best = {
           label: 'Поговорить · Семёныч',
           run: () => {
-            const firstTalk = !sem.talked;
             sem.talked = true;
             showDialogue([
               {
                 name: 'Семёныч',
                 portrait: './assets/portraits/semenych.jpg',
-                text: 'О, явился, Макс. Промок насквозь, небось? Закрывай дверь, а то с улицы опять сыростью тянет.'
+                text: 'О, явился, стажёр. Промок насквозь? Сапоги хоть об коврик вытер?'
               },
               {
                 name: 'Макс',
                 portrait: './assets/portraits/maks.png',
-                text: 'Льёт как из ведра, Семёныч. УАЗ у крыльца оставил. Спокойно пока на районе?'
+                text: 'Льёт как из ведра, Семёныч. УАЗ у крыльца оставил. А чего в приёмной так темно?'
               },
               {
                 name: 'Семёныч',
                 portrait: './assets/portraits/semenych.jpg',
-                text: 'Тихо, да не совсем. Баба Зина вот-вот подойдёт с заявлением — прими её у окошка дежурной части, как зайдёт.'
+                text: 'Автомат опять выбило от грозы. Зайди в подсобку, щёлкни рубильник на электрощитке — включи свет в холле и над окошком. Скоро граждане пойдут.'
               }
             ], () => {
-              if (firstTalk) {
-                hudTask.textContent = 'Ждать посетителя у окошка';
-                clearTimeout(zinaTimer);
-                zinaTimer = setTimeout(() => { if (running) spawnBabaZina(); }, 1800);
-              }
+              hudTask.textContent = breaker.completed
+                ? 'Ждать посетителя у окошка'
+                : 'Включить свет · Электрощиток в подсобке';
             });
+          }
+        };
+      } else if (!breaker.completed) {
+        best = {
+          label: 'Поговорить · Семёныч',
+          run: () => {
+            addBubble(sem.x, sem.y - 44, 'Семёныч', 'Щиток в подсобке справа. Щёлкни автоматы и рубильник!', 3.2);
+            window.OtdelAudio.sfx('tap');
           }
         };
       }
@@ -399,9 +621,7 @@ window.OtdelGame = (() => {
           run: () => {
             joy.active = false; joy.dx = 0; joy.dy = 0;
             window.OtdelBooth.openBabaZina({
-              onComplete: () => {
-                sendBabaZinaHome();
-              },
+              onComplete: () => { sendBabaZinaHome(); },
               onClose: () => {}
             });
           }
@@ -410,29 +630,23 @@ window.OtdelGame = (() => {
         best = {
           label: 'Окошко дежурной части',
           run: () => {
-            showDialogue([{
-              name: 'Макс',
-              portrait: './assets/portraits/maks.png',
-              text: zina.state === 'entering'
+            const msg = !breaker.completed
+              ? 'Над окошком темно — сначала включу свет на щитке в подсобке.'
+              : (zina.state === 'entering'
                 ? 'Вижу Бабу Зину в приёмной — сейчас подойдёт к стеклу.'
-                : 'В приёмной пока никого нет. Как только подойдёт гражданин — примем через это окошко.'
-            }]);
+                : 'В приёмной пока пусто. Как только кто-то зайдёт — примем.');
+            addBubble(player.x, player.y - 46, 'Макс', msg, 3.2);
+            window.OtdelAudio.sfx('tap');
           }
         };
       }
     }
 
-    // Utility Breaker Box
-    if (player.indoors && player.x > 2010 && Math.hypot(player.x - 2090, player.y - 620) < 92) {
+    // Utility Room Soviet Breaker Box!
+    if (player.indoors && player.x > 2000 && Math.hypot(player.x - 2090, player.y - 620) < 105) {
       best = {
-        label: 'Осмотреть электрощиток',
-        run: () => {
-          showDialogue([{
-            name: 'Макс',
-            portrait: './assets/portraits/maks.png',
-            text: 'Старый советский щиток гудит, один автомат еле держится. Если гроза усилится — свет точно вырубит.'
-          }]);
-        }
+        label: breaker.completed ? 'Электрощиток (220В · Вкл)' : 'Электрощиток · Включить свет',
+        run: openBreaker
       };
     }
 
@@ -456,8 +670,56 @@ window.OtdelGame = (() => {
     return cur + diff * Math.min(1, factor);
   }
 
-  // Fixed door placement: strictly inside [0..d.len] + 82 deg max swing -> ZERO clipping into brick walls!
+  function drawDoorFrame(d) {
+    ctx.save();
+    ctx.fillStyle = d.kind === 'wood' ? '#241810' : '#1b2129';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.72)';
+    ctx.lineWidth = 1.5;
+    if (d.dir === 'v') {
+      // Top & bottom door jamb blocks
+      ctx.fillRect(d.x - 9, d.y - 6, 18, 9);
+      ctx.strokeRect(d.x - 9, d.y - 6, 18, 9);
+      ctx.fillRect(d.x - 9, d.y + d.len - 3, 18, 9);
+      ctx.strokeRect(d.x - 9, d.y + d.len - 3, 18, 9);
+      // Threshold shadow strip
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.fillRect(d.x - 6, d.y, 12, d.len);
+    } else {
+      // Left & right jamb blocks
+      ctx.fillRect(d.x - 6, d.y - 9, 9, 18);
+      ctx.strokeRect(d.x - 6, d.y - 9, 9, 18);
+      ctx.fillRect(d.x + d.len - 3, d.y - 9, 9, 18);
+      ctx.strokeRect(d.x + d.len - 3, d.y - 9, 9, 18);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.fillRect(d.x, d.y - 5, d.len, 10);
+    }
+    ctx.restore();
+  }
+
   function drawArtDoor(d) {
+    drawDoorFrame(d);
+
+    // For horizontal doors (like Duty Office), draw matching 2.5D vertical wood front panel when closed
+    if (d.dir === 'h' && d.anim < 0.85) {
+      const closedAmt = 1 - Math.min(1, d.anim / 0.85);
+      const faceH = 52 * closedAmt;
+      ctx.save();
+      ctx.globalAlpha = closedAmt * 0.94;
+      const g = ctx.createLinearGradient(0, d.y + 4, 0, d.y + 4 + faceH);
+      g.addColorStop(0, d.kind === 'wood' ? '#3a281c' : '#262d36');
+      g.addColorStop(1, d.kind === 'wood' ? '#241810' : '#181d23');
+      ctx.fillStyle = g;
+      ctx.fillRect(d.x + 2, d.y + 4, d.len - 4, faceH);
+      ctx.strokeStyle = '#0c0e12';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(d.x + 2, d.y + 4, d.len - 4, faceH);
+      if (faceH > 20) {
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.strokeRect(d.x + 14, d.y + 10, d.len - 28, faceH - 14);
+      }
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.translate(d.x, d.y);
     const baseAngle = d.dir === 'v' ? Math.PI / 2 : 0;
@@ -478,13 +740,49 @@ window.OtdelGame = (() => {
     ctx.restore();
   }
 
+  function drawFloatBubbles(dt) {
+    for (let i = floatBubbles.length - 1; i >= 0; i--) {
+      const b = floatBubbles[i];
+      if (!paused) b.life -= dt;
+      if (b.life <= 0) { floatBubbles.splice(i, 1); continue; }
+      const fadeIn = Math.min(1, (b.maxLife - b.life) / 0.25);
+      const fadeOut = Math.min(1, b.life / 0.45);
+      const alpha = fadeIn * fadeOut;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = '600 13px "Segoe UI", Roboto, sans-serif';
+      const tw = ctx.measureText(b.text).width;
+      const pw = Math.min(340, tw + 26);
+      const ph = 42;
+      const bx = b.x - pw / 2;
+      const by = b.y - ph - (1 - fadeIn) * 6;
+
+      ctx.fillStyle = 'rgba(6, 9, 15, 0.86)';
+      ctx.fillRect(bx, by, pw, ph);
+      ctx.fillStyle = '#d9a452';
+      ctx.fillRect(bx, by, 2.5, ph);
+
+      ctx.font = '600 10px "Oswald", sans-serif';
+      ctx.fillStyle = '#d9a452';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(b.speaker.toUpperCase(), bx + 10, by + 6);
+
+      ctx.font = '13px "Segoe UI", Roboto, sans-serif';
+      ctx.fillStyle = '#f2efe7';
+      ctx.fillText(b.text, bx + 10, by + 20, pw - 18);
+      ctx.restore();
+    }
+  }
+
   let lastT = performance.now();
   function loop(now) {
     if (!running) return;
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
 
-    const inputBlocked = paused || !dlgBar.hidden || window.OtdelBooth.isOpen();
+    const inputBlocked = paused || !dlgBar.hidden || breaker.open || window.OtdelBooth.isOpen();
 
     if (!paused) {
       // 1. Movement
@@ -536,6 +834,17 @@ window.OtdelGame = (() => {
       }
 
       updateZina(dt);
+      updateDoors(dt);
+
+      // Update Hall & Duty Window live lighting (with realistic fluorescent flicker!)
+      if (breaker.flickerTimer > 0) breaker.flickerTimer = Math.max(0, breaker.flickerTimer - dt);
+      const flickMul = breaker.flickerTimer > 0
+        ? (Math.sin(now * 0.065) > -0.25 ? 1.0 : 0.22)
+        : 1.0;
+      const tgtHall = (breaker.leverOn && breaker.hallSw) ? flickMul : 0;
+      const tgtWin = (breaker.leverOn && breaker.windowSw) ? flickMul : 0;
+      breaker.hallLight += (tgtHall - breaker.hallLight) * Math.min(1, dt * 10);
+      breaker.windowLight += (tgtWin - breaker.windowLight) * Math.min(1, dt * 10);
 
       const insideNow = isInsideBuilding(player.x, player.y);
       if (insideNow !== player.indoors) {
@@ -549,12 +858,6 @@ window.OtdelGame = (() => {
 
       interiorDark += ((player.indoors ? 0.0 : 0.85) - interiorDark) * Math.min(1, dt * 7.0);
       exteriorDark += ((player.indoors ? 0.45 : 0.0) - exteriorDark) * Math.min(1, dt * 6.0);
-
-      for (const d of doors) {
-        const tgt = d.open ? 1 : 0;
-        const spd = d.kind === 'bars' ? 5.5 : 7.8;
-        d.anim += (tgt - d.anim) * Math.min(1, dt * spd);
-      }
 
       for (let i = footprints.length - 1; i >= 0; i--) {
         footprints[i].life -= dt * 0.14;
@@ -625,6 +928,15 @@ window.OtdelGame = (() => {
       }
     }
 
+    // Breaker Box objective pulse in Utility Room when task is active
+    if (player.indoors && sem.talked && !breaker.completed) {
+      const pulse = 0.5 + Math.sin(now * 0.0065) * 0.4;
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 206, 115, ${pulse.toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(2092, 578, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
     // Semyonych seated at Duty Office desk
     if (sprSemDesk.complete && sprSemDesk.naturalWidth) {
       ctx.save();
@@ -660,7 +972,6 @@ window.OtdelGame = (() => {
       ctx.drawImage(sprZina, -zsz / 2, -zsz / 2, zsz, zsz);
       ctx.restore();
 
-      // Objective pulse at the Duty Window when Baba Zina is waiting!
       if (zina.state === 'waiting') {
         const pulse = 0.55 + Math.sin(now * 0.006) * 0.35;
         ctx.fillStyle = `rgba(255, 226, 165, ${pulse.toFixed(2)})`;
@@ -698,6 +1009,36 @@ window.OtdelGame = (() => {
 
     if (sprCellBarsTop.complete && sprCellBarsTop.naturalWidth) {
       ctx.drawImage(sprCellBarsTop, 1886, 36);
+    }
+
+    // Unlit Hall & Duty Window darkness (lifts visibly when you flip the breakers in Utility Room!)
+    const hallDarkness = (1 - breaker.hallLight) * 0.68 * (1 - interiorDark);
+    if (hallDarkness > 0.01) {
+      ctx.fillStyle = `rgba(3, 5, 10, ${hallDarkness.toFixed(3)})`;
+      ctx.fillRect(1254, 508, 738, 354);
+    }
+
+    // Visible Warm Overhead Glow in Hall & Over Duty Window when turned ON!
+    if (breaker.hallLight > 0.02 || breaker.windowLight > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      if (breaker.hallLight > 0.02) {
+        const hg = ctx.createRadialGradient(1610, 685, 16, 1610, 685, 310);
+        hg.addColorStop(0, `rgba(255, 224, 168, ${(0.22 * breaker.hallLight).toFixed(3)})`);
+        hg.addColorStop(0.55, `rgba(235, 198, 138, ${(0.09 * breaker.hallLight).toFixed(3)})`);
+        hg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = hg;
+        ctx.fillRect(1254, 508, 738, 354);
+      }
+      if (breaker.windowLight > 0.02) {
+        const wg = ctx.createRadialGradient(1412, 520, 10, 1412, 520, 185);
+        wg.addColorStop(0, `rgba(255, 234, 178, ${(0.34 * breaker.windowLight).toFixed(3)})`);
+        wg.addColorStop(0.5, `rgba(245, 205, 135, ${(0.12 * breaker.windowLight).toFixed(3)})`);
+        wg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = wg;
+        ctx.beginPath(); ctx.arc(1412, 520, 185, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
 
     if (interiorDark > 0.008) {
@@ -805,6 +1146,9 @@ window.OtdelGame = (() => {
       ctx.restore();
     }
 
+    // World-space floating speech bubbles (non-blocking!)
+    drawFloatBubbles(dt);
+
     ctx.restore();
 
     if (joy.active && !inputBlocked) {
@@ -825,7 +1169,7 @@ window.OtdelGame = (() => {
 
   // Pause Menu Logic
   function openPause() {
-    if (!running || window.OtdelBooth.isOpen()) return;
+    if (!running || window.OtdelBooth.isOpen() || breaker.open) return;
     paused = true;
     joy.active = false; joy.dx = 0; joy.dy = 0;
     pauseSettings.hidden = true;
@@ -889,9 +1233,22 @@ window.OtdelGame = (() => {
 
   function resetShiftState() {
     clearTimeout(zinaTimer);
+    clearInterval(dlgTypeTimer);
+    dlgTypeTimer = null;
     doors = makeDoors();
     interiorDark = 0.85;
     exteriorDark = 0.0;
+
+    breaker.open = false;
+    breaker.hallSw = false;
+    breaker.windowSw = false;
+    breaker.leverOn = false;
+    breaker.completed = false;
+    breaker.hallLight = 0;
+    breaker.windowLight = 0;
+    breaker.flickerTimer = 0;
+    breakerOverlay.hidden = true;
+
     player.x = 920; player.y = 710; player.vx = 0; player.vy = 0;
     player.angle = 0; player.walkDist = 0; player.spdNorm = 0; player.lastStepIdx = -1;
     player.flashlight = false; player.wetSteps = 8; player.indoors = false;
@@ -901,6 +1258,7 @@ window.OtdelGame = (() => {
     sem.reportedZina = false;
     zina.state = 'hidden';
     footprints.length = 0;
+    floatBubbles.length = 0;
     dlgBar.hidden = true;
     hudTime.textContent = '21:15';
     hudTask.textContent = 'Зайти в опорный пункт';
@@ -909,7 +1267,7 @@ window.OtdelGame = (() => {
 
   function bindInputs() {
     canvas.addEventListener('pointerdown', (e) => {
-      if (!running || paused || !dlgBar.hidden || window.OtdelBooth.isOpen()) return;
+      if (!running || paused || !dlgBar.hidden || breaker.open || window.OtdelBooth.isOpen()) return;
       if (e.clientX < W * 0.62 && !joy.active) {
         joy.active = true;
         joy.id = e.pointerId;
@@ -943,15 +1301,18 @@ window.OtdelGame = (() => {
 
     window.addEventListener('keydown', (e) => {
       keys[e.code] = true;
-      if (running && e.code === 'Escape') { paused ? resumeGame() : openPause(); }
-      if (running && !paused && e.code === 'KeyF') toggleFlash();
-      if (running && !paused && e.code === 'KeyE' && activePrompt) activePrompt.run();
+      if (running && e.code === 'Escape') {
+        if (breaker.open) closeBreaker(false);
+        else paused ? resumeGame() : openPause();
+      }
+      if (running && !paused && !breaker.open && e.code === 'KeyF') toggleFlash();
+      if (running && !paused && !breaker.open && e.code === 'KeyE' && activePrompt) activePrompt.run();
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
     hudActionBtn.addEventListener('click', () => { if (activePrompt && !paused) activePrompt.run(); });
     hudFlashBtn.addEventListener('click', () => { if (!paused) toggleFlash(); });
-    document.getElementById('dlgNext').addEventListener('click', advanceDialogue);
+    dlgBar.addEventListener('click', advanceDialogue);
     document.getElementById('hudMenuBtn').addEventListener('click', openPause);
 
     document.getElementById('pauseResume').addEventListener('click', resumeGame);
@@ -969,6 +1330,7 @@ window.OtdelGame = (() => {
       window.OtdelAudio.setIndoors(false);
     });
     document.getElementById('pauseExit').addEventListener('click', stop);
+    bindBreakerControls();
   }
 
   function toggleFlash() {
@@ -1004,11 +1366,15 @@ window.OtdelGame = (() => {
   function stop() {
     window.OtdelAudio.sfx('back');
     clearTimeout(zinaTimer);
+    clearInterval(dlgTypeTimer);
+    dlgTypeTimer = null;
     const fade = document.getElementById('fadeOverlay');
     fade.classList.add('active');
     setTimeout(() => {
       running = false;
       paused = false;
+      breaker.open = false;
+      breakerOverlay.hidden = true;
       pauseOverlay.hidden = true;
       if (rafId) cancelAnimationFrame(rafId);
       joy.active = false; joy.dx = 0; joy.dy = 0;

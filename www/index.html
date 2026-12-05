@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Отдел №7</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/style.css?v=17" />
+  <link rel="stylesheet" href="./css/style.css?v=19" />
 </head>
 <body>
   <canvas id="sceneCanvas"></canvas>
@@ -47,7 +47,7 @@
       <button class="menu-link" data-sub="settings">Настройки</button>
     </nav>
 
-    <div class="menu-footer">v0.3 · Глава I</div>
+    <div class="menu-footer">v0.3.3 · Глава I</div>
   </main>
 
   <section class="sub-screen" id="subScreen"></section>
@@ -66,7 +66,7 @@
     </div>
 
     <div class="hud-controls">
-      <button class="hud-action-btn" id="hudActionBtn" hidden>Открыть дверь</button>
+      <button class="hud-action-btn" id="hudActionBtn" hidden>Действие</button>
       <button class="hud-flash-btn" id="hudFlashBtn" title="Фонарик">
         <svg viewBox="0 0 24 24">
           <path d="M18 6l-6 6M15 3l6 6-3 3-6-6 3-3zM12 12l-6 6-3-3 6-6"/>
@@ -84,6 +84,53 @@
       <button class="dlg-next" id="dlgNext">Далее →</button>
     </div>
 
+    <!-- Tactile Soviet Electrical Breaker Panel Overlay -->
+    <div class="breaker-overlay" id="breakerOverlay" hidden>
+      <div class="breaker-box">
+        <div class="breaker-head">
+          <div class="breaker-plate">ЩИТ ОСВЕЩЕНИЯ · №7</div>
+          <div class="breaker-warn">⚡ 220В</div>
+        </div>
+
+        <div class="breaker-body">
+          <div class="breaker-switches">
+            <div class="brk-unit">
+              <div class="brk-led" id="ledHall"></div>
+              <button class="brk-toggle" id="swHall" type="button" aria-label="Холл приёмной">
+                <span class="brk-knob"></span>
+              </button>
+              <div class="brk-label">1 · ХОЛЛ</div>
+            </div>
+
+            <div class="brk-unit">
+              <div class="brk-led" id="ledWindow"></div>
+              <button class="brk-toggle" id="swWindow" type="button" aria-label="Свет над окошком">
+                <span class="brk-knob"></span>
+              </button>
+              <div class="brk-label">2 · ОКОШКО</div>
+            </div>
+          </div>
+
+          <div class="breaker-lever-col">
+            <div class="brk-lever-caption">РУБИЛЬНИК</div>
+            <div class="brk-lever-track" id="breakerLeverTrack">
+              <span class="brk-mark top">ВКЛ</span>
+              <div class="brk-slot"></div>
+              <div class="brk-lever-handle" id="breakerLeverHandle">
+                <span class="brk-grip"></span>
+              </div>
+              <span class="brk-mark bot">ВЫКЛ</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="breaker-foot">
+          <div class="breaker-status" id="breakerStatus">Включите автоматы и поднимите рубильник</div>
+          <button class="breaker-close" id="breakerCloseBtn" type="button">← Отойти</button>
+        </div>
+      </div>
+    </div>
+
     <!-- In-Game Pause Overlay -->
     <div class="pause-overlay" id="pauseOverlay" hidden>
       <div class="pause-panel">
@@ -98,20 +145,20 @@
       </div>
     </div>
 
-    <!-- Full-Screen Painted 2D Guard Booth («Окошко дежурной части») -->
+    <!-- Full-Bleed Painted 2D Guard Booth («Окошко дежурной части») -->
     <div class="booth-overlay" id="boothOverlay" hidden>
       <div class="booth-stage-wrap" id="boothStageWrap">
         <div class="booth-stage" id="boothStage">
           <img class="booth-bg" src="./assets/booth/booth_empty.jpg?v=17" alt="" />
           <img class="booth-visitor" id="boothVisitorImg" src="./assets/booth/booth_zina.jpg?v=17" alt="" />
 
-          <!-- Interactive Hotspots aligned directly on painted props -->
+          <!-- Interactive Hotspots aligned on painted props -->
           <button class="booth-spot spot-notice" id="spotNotice" title="Сводка на стене"></button>
           <button class="booth-spot spot-phone" id="spotPhone" title="Телефон"></button>
           <button class="booth-spot spot-folders" id="spotFolders" title="Папки дел"></button>
           <button class="booth-spot spot-stamp" id="spotStamp" title="Печать"></button>
 
-          <!-- Physical Paper Statement resting on the wooden desk right below pass-through tray -->
+          <!-- Physical Paper Statement resting completely unobstructed on the wooden desk -->
           <button class="desk-paper-btn" id="deskPaperBtn">
             <span class="desk-paper-lines"></span>
             <span class="desk-paper-tag">Заявление</span>
@@ -119,10 +166,9 @@
         </div>
       </div>
 
-      <!-- Top-left minimal Exit Button -->
       <button class="booth-exit-btn" id="boothCloseBtn">← Отойти</button>
 
-      <!-- Bottom Translucent Dialogue Strip -->
+      <!-- Cinematic Subtitle Strip resting cleanly along the lower glass edge -->
       <div class="booth-dialogue" id="boothDialogue">
         <div class="booth-dlg-head">
           <span class="booth-speaker" id="boothSpeaker">Баба Зина</span>
@@ -131,11 +177,9 @@
         <div class="booth-line" id="boothLine"></div>
       </div>
 
-      <!-- Sliding Soviet Cardboard Case Folder («ДЕЛО №7») on the Right -->
+      <!-- Hand-Painted Sliding Soviet Cardboard Case Folder («ДЕЛО №7») -->
       <div class="folder-drawer" id="folderDrawer">
-        <div class="folder-tab">ДЕЛО №7 · ЗАЯВЛЕНИЕ</div>
-        <div class="folder-cover">
-          <div class="paper-clip"></div>
+        <div class="folder-art-wrap">
           <div class="paper-doc" id="boothDoc">
             <div class="paper-stamp" id="boothStamp" hidden>ПРИНЯТО<br/><span>ОТДЕЛ №7</span></div>
             <div class="paper-top">В Опорный пункт полиции №7</div>
@@ -154,10 +198,10 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="./js/audio.js?v=16"></script>
+  <script src="./js/audio.js?v=19"></script>
   <script src="./js/scene.js?v=8"></script>
-  <script src="./js/booth.js?v=17"></script>
-  <script src="./js/game.js?v=17"></script>
+  <script src="./js/booth.js?v=19"></script>
+  <script src="./js/game.js?v=19"></script>
   <script src="./js/ui.js?v=16"></script>
   <script>
     window.addEventListener('load', () => {
