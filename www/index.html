@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Отдел №7</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/style.css?v=21" />
+  <link rel="stylesheet" href="./css/style.css?v=22" />
 </head>
 <body>
   <canvas id="sceneCanvas"></canvas>
@@ -47,7 +47,7 @@
       <button class="menu-link" data-sub="settings">Настройки</button>
     </nav>
 
-    <div class="menu-footer">v0.3.4b · Глава I</div>
+    <div class="menu-footer">v0.3.4c · Глава I</div>
   </main>
 
   <section class="sub-screen" id="subScreen"></section>
@@ -67,13 +67,15 @@
 
     <div class="hud-controls">
       <button class="hud-action-btn" id="hudActionBtn" hidden>
-        <svg id="hudActionIcon" viewBox="0 0 24 24"></svg>
-        <span id="hudActionLabel">Действие</span>
+        <span class="act-diamond"><svg id="hudActionIcon" viewBox="0 0 24 24"></svg></span>
+        <span class="act-text" id="hudActionLabel">Поговорить</span>
       </button>
       <button class="hud-flash-btn" id="hudFlashBtn" title="Фонарик">
-        <svg viewBox="0 0 24 24">
-          <path d="M18 6l-6 6M15 3l6 6-3 3-6-6 3-3zM12 12l-6 6-3-3 6-6"/>
-        </svg>
+        <span class="flash-diamond">
+          <svg viewBox="0 0 24 24">
+            <path d="M18 6l-6 6M15 3l6 6-3 3-6-6 3-3zM12 12l-6 6-3-3 6-6"/>
+          </svg>
+        </span>
         <span>Фонарь</span>
       </button>
     </div>
@@ -201,10 +203,10 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="./js/audio.js?v=21"></script>
+  <script src="./js/audio.js?v=22"></script>
   <script src="./js/scene.js?v=8"></script>
-  <script src="./js/booth.js?v=21"></script>
-  <script src="./js/game.js?v=21"></script>
+  <script src="./js/booth.js?v=22"></script>
+  <script src="./js/game.js?v=22"></script>
   <script src="./js/ui.js?v=16"></script>
   <script>
     window.addEventListener('load', () => {

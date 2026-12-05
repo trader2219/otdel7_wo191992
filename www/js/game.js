@@ -111,11 +111,11 @@ window.OtdelGame = (() => {
   // Only the Holding Cell sliding bars ('bars') requires manual toggle.
   function makeDoors() {
     return [
-      // Safe fixed swing directions (always into open room space, NEVER into brick walls or furniture!)
-      { id: 'front',   name: 'Входная дверь',    x: 1244, y: 672, len: 92,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'metal' },
-      { id: 'duty',    name: 'Дверь в дежурку',  x: 1670, y: 496, len: 112, dir: 'h', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'wood' },
-      { id: 'cell',    name: 'Дверь в КПЗ',      x: 1869, y: 396, len: 70,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'metal' },
-      { id: 'utility', name: 'Дверь в подсобку', x: 2005, y: 686, len: 92,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'wood' },
+      // Pixel-verified exact doorway gaps on ch1_map.jpg (ZERO overlap onto brick or black wall caps!)
+      { id: 'front',   name: 'Входная дверь',    x: 1244, y: 688, len: 66,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'metal' },
+      { id: 'duty',    name: 'Дверь в дежурку',  x: 1666, y: 498, len: 122, dir: 'h', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'wood' },
+      { id: 'cell',    name: 'Дверь в КПЗ',      x: 1869, y: 398, len: 58,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'metal' },
+      { id: 'utility', name: 'Дверь в подсобку', x: 2005, y: 691, len: 62,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'wood' },
       { id: 'bars',    name: 'Решётка камеры',   x: 2008, y: 322, len: 122, dir: 'h', slide: 1,  auto: false, open: false, anim: 0, closeTimer: 0, kind: 'bars' }
     ];
   }
@@ -543,7 +543,7 @@ window.OtdelGame = (() => {
       if (dist < 105 && dist < bestDist) {
         bestDist = dist;
         best = {
-          label: 'КПЗ', icon: 'bars',
+          label: d.open ? 'Закрыть КПЗ' : 'Открыть КПЗ', icon: 'bars', wx: cx, wy: cy - 36,
           run: () => {
             if (d.open) {
               // Ensure Maks is clear of the sliding bars before closing
@@ -564,7 +564,7 @@ window.OtdelGame = (() => {
     if (distSem < 130 && player.indoors && player.y < 480 && player.x < 1850) {
       if (zina.state === 'leaving' || zina.state === 'gone') {
         best = {
-          label: 'Доклад', icon: 'talk',
+          label: 'Доложить', icon: 'talk', wx: sem.x, wy: sem.y - 44,
           run: () => {
             sem.reportedZina = true;
             hudTask.textContent = 'Смена 1 · Улика №7 записана в дело';
@@ -584,7 +584,7 @@ window.OtdelGame = (() => {
         };
       } else if (!sem.talked) {
         best = {
-          label: 'Диалог', icon: 'talk',
+          label: 'Поговорить', icon: 'talk', wx: sem.x, wy: sem.y - 44,
           run: () => {
             sem.talked = true;
             showDialogue([
@@ -612,7 +612,7 @@ window.OtdelGame = (() => {
         };
       } else if (!breaker.completed) {
         best = {
-          label: 'Диалог', icon: 'talk',
+          label: 'Поговорить', icon: 'talk', wx: sem.x, wy: sem.y - 44,
           run: () => {
             addBubble(sem.x, sem.y - 26, 'Семёныч', 'Щиток в подсобке справа. Щёлкни автоматы и рубильник!', 3.2);
             window.OtdelAudio.sfx('tap');
@@ -625,7 +625,7 @@ window.OtdelGame = (() => {
     if (player.indoors && player.y < 480 && Math.hypot(player.x - 1405, player.y - 420) < 100) {
       if (zina.state === 'waiting') {
         best = {
-          label: 'Окошко', icon: 'window',
+          label: 'К окошку', icon: 'window', wx: 1408, wy: 452,
           run: () => {
             joy.active = false; joy.dx = 0; joy.dy = 0;
             window.OtdelBooth.openBabaZina({
@@ -636,7 +636,7 @@ window.OtdelGame = (() => {
         };
       } else {
         best = {
-          label: 'Окошко', icon: 'window',
+          label: 'К окошку', icon: 'window', wx: 1408, wy: 452,
           run: () => {
             const msg = !breaker.completed
               ? 'Над окошком темно — сначала включу свет на щитке в подсобке.'
@@ -650,10 +650,11 @@ window.OtdelGame = (() => {
       }
     }
 
-    // Utility Room Soviet Breaker Box!
-    if (player.indoors && player.x > 2000 && Math.hypot(player.x - 2090, player.y - 620) < 105) {
+    // Utility Room Soviet Breaker Box (locked until you talk to Semyonych!)
+    if (player.indoors && sem.talked && player.x > 2000 && Math.hypot(player.x - 2090, player.y - 620) < 105) {
       best = {
-        label: 'Щиток', icon: 'power',
+        label: breaker.completed ? 'Щиток' : 'Включить свет', icon: 'power',
+        wx: 2092, wy: 576,
         run: openBreaker
       };
     }
@@ -680,26 +681,11 @@ window.OtdelGame = (() => {
 
   function drawDoorFrame(d) {
     ctx.save();
-    ctx.fillStyle = d.kind === 'wood' ? '#241810' : '#1b2129';
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.72)';
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
     if (d.dir === 'v') {
-      // Top & bottom door jamb blocks
-      ctx.fillRect(d.x - 9, d.y - 6, 18, 9);
-      ctx.strokeRect(d.x - 9, d.y - 6, 18, 9);
-      ctx.fillRect(d.x - 9, d.y + d.len - 3, 18, 9);
-      ctx.strokeRect(d.x - 9, d.y + d.len - 3, 18, 9);
-      // Threshold shadow strip
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-      ctx.fillRect(d.x - 6, d.y, 12, d.len);
+      ctx.fillRect(d.x - 5, d.y, 10, d.len);
     } else {
-      // Left & right jamb blocks
-      ctx.fillRect(d.x - 6, d.y - 9, 9, 18);
-      ctx.strokeRect(d.x - 6, d.y - 9, 9, 18);
-      ctx.fillRect(d.x + d.len - 3, d.y - 9, 9, 18);
-      ctx.strokeRect(d.x + d.len - 3, d.y - 9, 9, 18);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-      ctx.fillRect(d.x, d.y - 5, d.len, 10);
+      ctx.fillRect(d.x, d.y - 4, d.len, 8);
     }
     ctx.restore();
   }
@@ -751,20 +737,16 @@ window.OtdelGame = (() => {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.40)';
     ctx.fillRect(1, 3, d.len - 2, 10);
 
-    // Clean top-down door leaf thickness (matches wall thickness without protruding sprite handles)
-    const leafCol = d.kind === 'wood' ? '#523926' : '#353e49';
-    const edgeCol = d.kind === 'wood' ? '#705036' : '#536070';
+    // Muted, grounded top-down door leaf (no bright glowing edge or protruding yellow handles!)
+    const leafCol = d.kind === 'wood' ? '#36261b' : '#252c34';
+    const edgeCol = d.kind === 'wood' ? '#4a3526' : '#36404b';
     ctx.fillStyle = leafCol;
-    ctx.fillRect(0, -5, d.len, 10);
-    ctx.strokeStyle = '#0d0f13';
+    ctx.fillRect(0, -4.5, d.len, 9);
+    ctx.strokeStyle = '#0c0e12';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(0, -5, d.len, 10);
+    ctx.strokeRect(0, -4.5, d.len, 9);
     ctx.fillStyle = edgeCol;
-    ctx.fillRect(2, -3.5, d.len - 4, 2.5);
-    // Small brass handle near latch end
-    ctx.fillStyle = '#c89e52';
-    ctx.fillRect(d.len - 16, -7, 8, 2.5);
-    ctx.fillRect(d.len - 16, 4.5, 8, 2.5);
+    ctx.fillRect(2, -3, d.len - 4, 2);
     ctx.restore();
   }
 
@@ -1056,7 +1038,7 @@ window.OtdelGame = (() => {
     const hallDarkness = (1 - breaker.hallLight) * 0.68 * (1 - interiorDark);
     if (hallDarkness > 0.01) {
       ctx.fillStyle = `rgba(3, 5, 10, ${hallDarkness.toFixed(3)})`;
-      ctx.fillRect(1254, 508, 738, 354);
+      ctx.fillRect(1232, 492, 786, 374);
     }
 
     // Visible Warm Overhead Glow in Hall & Over Duty Window when turned ON!
@@ -1187,6 +1169,20 @@ window.OtdelGame = (() => {
       ctx.restore();
     }
 
+    // Subtle world-space diamond prompt above interactive object
+    if (activePrompt && typeof activePrompt.wx === 'number') {
+      const p = 0.72 + Math.sin(now * 0.006) * 0.25;
+      ctx.save();
+      ctx.translate(activePrompt.wx, activePrompt.wy);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = `rgba(8, 12, 18, ${(0.72 * p).toFixed(2)})`;
+      ctx.strokeStyle = `rgba(236, 212, 162, ${(0.88 * p).toFixed(2)})`;
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(-7, -7, 14, 14);
+      ctx.strokeRect(-7, -7, 14, 14);
+      ctx.restore();
+    }
+
     // World-space floating speech bubbles (non-blocking!)
     drawFloatBubbles(dt);
 
@@ -1310,6 +1306,18 @@ window.OtdelGame = (() => {
   function bindInputs() {
     canvas.addEventListener('pointerdown', (e) => {
       if (!running || paused || !dlgBar.hidden || breaker.open || window.OtdelBooth.isOpen()) return;
+      if (activePrompt && typeof activePrompt.wx === 'number') {
+        const halfW = W / (2 * cam.zoom);
+        const halfH = H / (2 * cam.zoom);
+        const ccx = MAP_W > halfW * 2 ? Math.max(halfW, Math.min(MAP_W - halfW, cam.x)) : MAP_W / 2;
+        const ccy = MAP_H > halfH * 2 ? Math.max(halfH, Math.min(MAP_H - halfH, cam.y)) : MAP_H / 2;
+        const sx = W / 2 + (activePrompt.wx - ccx) * cam.zoom;
+        const sy = H / 2 + (activePrompt.wy - ccy) * cam.zoom;
+        if (Math.hypot(e.clientX - sx, e.clientY - sy) < 42) {
+          activePrompt.run();
+          return;
+        }
+      }
       if (e.clientX < W * 0.62 && !joy.active) {
         joy.active = true;
         joy.id = e.pointerId;
