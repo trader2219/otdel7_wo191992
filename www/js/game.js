@@ -113,7 +113,7 @@ window.OtdelGame = (() => {
     return [
       // Safe fixed swing directions (always into open room space, NEVER into brick walls or furniture!)
       { id: 'front',   name: 'Входная дверь',    x: 1244, y: 672, len: 92,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'metal' },
-      { id: 'duty',    name: 'Дверь в дежурку',  x: 1666, y: 498, len: 122, dir: 'h', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'wood' },
+      { id: 'duty',    name: 'Дверь в дежурку',  x: 1670, y: 496, len: 112, dir: 'h', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'wood' },
       { id: 'cell',    name: 'Дверь в КПЗ',      x: 1869, y: 396, len: 70,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'metal' },
       { id: 'utility', name: 'Дверь в подсобку', x: 2005, y: 686, len: 92,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'wood' },
       { id: 'bars',    name: 'Решётка камеры',   x: 2008, y: 322, len: 122, dir: 'h', slide: 1,  auto: false, open: false, anim: 0, closeTimer: 0, kind: 'bars' }
@@ -178,6 +178,14 @@ window.OtdelGame = (() => {
   const hudTime = document.getElementById('hudTime');
   const hudTask = document.getElementById('hudTask');
   const hudActionBtn = document.getElementById('hudActionBtn');
+  const hudActionIcon = document.getElementById('hudActionIcon');
+  const hudActionLabel = document.getElementById('hudActionLabel');
+  const ACT_ICONS = {
+    talk: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+    window: '<rect x="3" y="4" width="18" height="14" rx="1"/><line x1="9" y1="4" x2="9" y2="18"/><line x1="15" y1="4" x2="15" y2="18"/><line x1="2" y1="21" x2="22" y2="21"/>',
+    power: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    bars: '<rect x="4" y="4" width="16" height="16"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/>'
+  };
   const hudFlashBtn = document.getElementById('hudFlashBtn');
   const dlgBar = document.getElementById('dlgBar');
   const dlgPort = document.getElementById('dlgPort');
@@ -444,6 +452,9 @@ window.OtdelGame = (() => {
         if (circleIntersectsRect(nx, ny, r, dr)) return true;
       }
     }
+    if (zina.state === 'waiting' || zina.state === 'entering' || zina.state === 'leaving') {
+      if (Math.hypot(nx - zina.x, ny - zina.y) < (r + 24)) return true;
+    }
     return false;
   }
 
@@ -532,7 +543,7 @@ window.OtdelGame = (() => {
       if (dist < 105 && dist < bestDist) {
         bestDist = dist;
         best = {
-          label: d.open ? `Закрыть · ${d.name}` : `Открыть · ${d.name}`,
+          label: 'КПЗ', icon: 'bars',
           run: () => {
             if (d.open) {
               // Ensure Maks is clear of the sliding bars before closing
@@ -553,7 +564,7 @@ window.OtdelGame = (() => {
     if (distSem < 130 && player.indoors && player.y < 480 && player.x < 1850) {
       if (zina.state === 'leaving' || zina.state === 'gone') {
         best = {
-          label: 'Доложить · Семёныч',
+          label: 'Доклад', icon: 'talk',
           run: () => {
             sem.reportedZina = true;
             hudTask.textContent = 'Смена 1 · Улика №7 записана в дело';
@@ -573,7 +584,7 @@ window.OtdelGame = (() => {
         };
       } else if (!sem.talked) {
         best = {
-          label: 'Поговорить · Семёныч',
+          label: 'Диалог', icon: 'talk',
           run: () => {
             sem.talked = true;
             showDialogue([
@@ -601,7 +612,7 @@ window.OtdelGame = (() => {
         };
       } else if (!breaker.completed) {
         best = {
-          label: 'Поговорить · Семёныч',
+          label: 'Диалог', icon: 'talk',
           run: () => {
             addBubble(sem.x, sem.y - 26, 'Семёныч', 'Щиток в подсобке справа. Щёлкни автоматы и рубильник!', 3.2);
             window.OtdelAudio.sfx('tap');
@@ -614,7 +625,7 @@ window.OtdelGame = (() => {
     if (player.indoors && player.y < 480 && Math.hypot(player.x - 1405, player.y - 420) < 100) {
       if (zina.state === 'waiting') {
         best = {
-          label: 'Окошко · Баба Зина',
+          label: 'Окошко', icon: 'window',
           run: () => {
             joy.active = false; joy.dx = 0; joy.dy = 0;
             window.OtdelBooth.openBabaZina({
@@ -625,7 +636,7 @@ window.OtdelGame = (() => {
         };
       } else {
         best = {
-          label: 'Окошко дежурной части',
+          label: 'Окошко', icon: 'window',
           run: () => {
             const msg = !breaker.completed
               ? 'Над окошком темно — сначала включу свет на щитке в подсобке.'
@@ -642,7 +653,7 @@ window.OtdelGame = (() => {
     // Utility Room Soviet Breaker Box!
     if (player.indoors && player.x > 2000 && Math.hypot(player.x - 2090, player.y - 620) < 105) {
       best = {
-        label: breaker.completed ? 'Электрощиток (220В · Вкл)' : 'Электрощиток · Включить свет',
+        label: 'Щиток', icon: 'power',
         run: openBreaker
       };
     }
@@ -733,7 +744,7 @@ window.OtdelGame = (() => {
     ctx.save();
     ctx.translate(d.x, d.y);
     const baseAngle = d.dir === 'v' ? Math.PI / 2 : 0;
-    const openAngle = baseAngle + easeOutCubic(d.anim) * (Math.PI * 0.42) * d.swing;
+    const openAngle = baseAngle + easeOutCubic(d.anim) * (Math.PI * 0.39) * d.swing;
     ctx.rotate(openAngle);
 
     // Soft contact shadow on floor
@@ -762,33 +773,25 @@ window.OtdelGame = (() => {
       const b = floatBubbles[i];
       if (!paused) b.life -= dt;
       if (b.life <= 0) { floatBubbles.splice(i, 1); continue; }
-      const fadeIn = Math.min(1, (b.maxLife - b.life) / 0.25);
-      const fadeOut = Math.min(1, b.life / 0.45);
+      const fadeIn = Math.min(1, (b.maxLife - b.life) / 0.28);
+      const fadeOut = Math.min(1, b.life / 0.55);
       const alpha = fadeIn * fadeOut;
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = '600 13px "Segoe UI", Roboto, sans-serif';
-      const tw = ctx.measureText(b.text).width;
-      const pw = Math.min(340, tw + 26);
-      const ph = 42;
-      const bx = b.x - pw / 2;
-      const by = b.y - ph - (1 - fadeIn) * 6;
+      ctx.font = 'italic 15px Georgia, "Times New Roman", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      const by = b.y - 12 - (1 - fadeIn) * 6;
 
-      ctx.fillStyle = 'rgba(6, 9, 15, 0.86)';
-      ctx.fillRect(bx, by, pw, ph);
-      ctx.fillStyle = '#d9a452';
-      ctx.fillRect(bx, by, 2.5, ph);
-
-      ctx.font = '600 10px "Oswald", sans-serif';
-      ctx.fillStyle = '#d9a452';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText(b.speaker.toUpperCase(), bx + 10, by + 6);
-
-      ctx.font = '13px "Segoe UI", Roboto, sans-serif';
-      ctx.fillStyle = '#f2efe7';
-      ctx.fillText(b.text, bx + 10, by + 20, pw - 18);
+      // Soft dark halo behind text — NO box, NO yellow stripe, pure atmospheric cinema!
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.98)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = '#efe8d5';
+      ctx.fillText(`«${b.text}»`, b.x, by, 340);
+      ctx.shadowBlur = 4;
+      ctx.fillText(`«${b.text}»`, b.x, by, 340);
       ctx.restore();
     }
   }
@@ -884,7 +887,10 @@ window.OtdelGame = (() => {
 
     activePrompt = !inputBlocked ? findNearbyAction() : null;
     if (activePrompt) {
-      hudActionBtn.textContent = activePrompt.label;
+      if (hudActionLabel.textContent !== activePrompt.label) {
+        hudActionLabel.textContent = activePrompt.label;
+        hudActionIcon.innerHTML = ACT_ICONS[activePrompt.icon] || ACT_ICONS.talk;
+      }
       hudActionBtn.hidden = false;
     } else {
       hudActionBtn.hidden = true;

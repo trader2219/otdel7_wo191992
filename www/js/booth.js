@@ -17,6 +17,7 @@ window.OtdelBooth = (() => {
   let onCloseCb = null;
   let clueMarked = false;
   let stamped = false;
+  let filed = false;
 
   // Smooth typewriter for cinematic subtitles
   let fullText = '';
@@ -67,8 +68,9 @@ window.OtdelBooth = (() => {
     onCloseCb = onClose;
     clueMarked = false;
     stamped = false;
+    filed = false;
 
-    overlay.classList.remove('folder-open');
+    overlay.classList.remove('folder-open', 'folder-filing');
     visitorImg.src = './assets/booth/booth_zina.jpg?v=17';
     visitorImg.classList.remove('present', 'leaving');
 
@@ -121,36 +123,48 @@ window.OtdelBooth = (() => {
     });
   }
 
-  function doStamp() {
-    if (stamped) return;
-    if (!overlay.classList.contains('folder-open')) {
-      openFolder();
-      return;
-    }
-    stamped = true;
-    stampEl.hidden = false;
+  function fileToRack() {
+    if (!stamped || filed) return;
+    filed = true;
     acceptBtn.disabled = true;
-    acceptBtn.textContent = 'Заявление принято';
-    qRow.innerHTML = '';
-    window.OtdelAudio.sfx('stamp');
+    window.OtdelAudio.sfx('paper');
+    overlay.classList.add('folder-filing');
     setSubtitle('Баба Зина · Заявитель', 'Спасибо тебе, милый! Храни вас бог в такую ночь. Пойду я домой, а то промокну совсем.');
 
     setTimeout(() => {
-      overlay.classList.remove('folder-open');
-    }, 950);
+      overlay.classList.remove('folder-open', 'folder-filing');
+    }, 580);
 
     setTimeout(() => {
       window.OtdelAudio.sfx('footstep_in');
       visitorImg.classList.remove('present');
       visitorImg.classList.add('leaving');
       setTimeout(() => window.OtdelAudio.sfx('footstep_in'), 380);
-    }, 1550);
+    }, 1050);
 
     setTimeout(() => {
       clearInterval(typeTimer);
       overlay.hidden = true;
       if (onCompleteCb) onCompleteCb(clueMarked);
-    }, 2850);
+    }, 2350);
+  }
+
+  function doStamp() {
+    if (stamped) {
+      fileToRack();
+      return;
+    }
+    if (!overlay.classList.contains('folder-open')) {
+      openFolder();
+      return;
+    }
+    stamped = true;
+    stampEl.hidden = false;
+    acceptBtn.disabled = false;
+    acceptBtn.textContent = 'В картотеку →';
+    qRow.innerHTML = '';
+    window.OtdelAudio.sfx('stamp');
+    setSubtitle('Баба Зина · Заявитель', 'Ох, спасибо, сынок! Убирай бумагу в картотеку, а я пойду потихоньку.');
   }
 
   function close() {
@@ -168,6 +182,7 @@ window.OtdelBooth = (() => {
   closeBtn.addEventListener('click', close);
 
   document.getElementById('spotFolders').addEventListener('click', () => {
+    if (stamped && !filed) { fileToRack(); return; }
     overlay.classList.contains('folder-open') ? closeFolder() : openFolder();
   });
   document.getElementById('spotStamp').addEventListener('click', doStamp);
