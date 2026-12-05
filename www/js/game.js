@@ -33,7 +33,7 @@ window.OtdelGame = (() => {
     [sprCellBarsTop, './assets/sprites/cell_bars_top.png?v=14'],
     [new Image(), './assets/booth/booth_empty.jpg?v=17'],
     [new Image(), './assets/booth/booth_zina.jpg?v=17'],
-    [new Image(), './assets/booth/folder_bg.jpg?v=18']
+    [new Image(), './assets/booth/folder_bg.jpg?v=20']
   ];
 
   function preloadAssets(onProgress, onDone) {
@@ -111,6 +111,7 @@ window.OtdelGame = (() => {
   // Only the Holding Cell sliding bars ('bars') requires manual toggle.
   function makeDoors() {
     return [
+      // Safe fixed swing directions (always into open room space, NEVER into brick walls or furniture!)
       { id: 'front',   name: 'Входная дверь',    x: 1244, y: 672, len: 92,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'metal' },
       { id: 'duty',    name: 'Дверь в дежурку',  x: 1666, y: 498, len: 122, dir: 'h', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'wood' },
       { id: 'cell',    name: 'Дверь в КПЗ',      x: 1869, y: 396, len: 70,  dir: 'v', swing: -1, auto: true,  open: false, anim: 0, closeTimer: 0, kind: 'metal' },
@@ -138,12 +139,12 @@ window.OtdelGame = (() => {
   };
 
   const player = {
-    x: 920, y: 710, vx: 0, vy: 0,
-    r: 18, angle: 0,
+    x: 615, y: 632, vx: 0, vy: 0,
+    r: 26, angle: 0,
     speed: 220, walkDist: 0, spdNorm: 0, lastStepIdx: -1,
     flashlight: false, wetSteps: 8, indoors: false
   };
-  const cam = { x: 920, y: 710, zoom: 0.65 };
+  const cam = { x: 615, y: 632, zoom: 0.65 };
   const sem = { x: 1536, y: 216, talked: false, reportedZina: false };
 
   const zina = {
@@ -213,6 +214,7 @@ window.OtdelGame = (() => {
     }
     if (!dlgQueue.length) {
       dlgBar.hidden = true;
+      document.body.classList.remove('dlg-open');
       const fn = onDlgDone;
       onDlgDone = null;
       if (fn) fn();
@@ -224,6 +226,7 @@ window.OtdelGame = (() => {
     dlgFullText = line.text;
     dlgText.textContent = '';
     dlgBar.hidden = false;
+    document.body.classList.add('dlg-open');
     window.OtdelAudio.sfx('tap');
 
     let idx = 0;
@@ -260,7 +263,7 @@ window.OtdelGame = (() => {
 
         setTimeout(() => {
           closeBreaker(true);
-          addBubble(sem.x, sem.y - 44, 'Семёныч', 'Вот, другое дело! Теперь и приёмную видно.', 3.8);
+          addBubble(sem.x, sem.y - 26, 'Семёныч', 'Вот, другое дело! Теперь и приёмную видно.', 3.8);
           clearTimeout(zinaTimer);
           zinaTimer = setTimeout(() => {
             if (running) spawnBabaZina();
@@ -370,7 +373,7 @@ window.OtdelGame = (() => {
     zina.wpIdx = 0;
     hudTime.textContent = '21:20';
     hudTask.textContent = 'Подойти к окошку · Баба Зина';
-    addBubble(sem.x, sem.y - 44, 'Семёныч', 'Макс, слышишь? Входная хлопнула — к окошку подошли!', 4.2);
+    addBubble(sem.x, sem.y - 26, 'Семёныч', 'Макс, слышишь? Входная хлопнула — к окошку подошли!', 4.2);
   }
 
   function sendBabaZinaHome() {
@@ -464,12 +467,6 @@ window.OtdelGame = (() => {
 
         if (closestDist < 94) {
           if (!d.open) {
-            // Swing away from whichever side the person approaches!
-            if (d.dir === 'v') {
-              d.swing = closestActor.x < d.x ? -1 : 1;
-            } else {
-              d.swing = closestActor.y > d.y ? -1 : 1;
-            }
             d.open = true;
             window.OtdelAudio.sfx('door');
           }
@@ -606,7 +603,7 @@ window.OtdelGame = (() => {
         best = {
           label: 'Поговорить · Семёныч',
           run: () => {
-            addBubble(sem.x, sem.y - 44, 'Семёныч', 'Щиток в подсобке справа. Щёлкни автоматы и рубильник!', 3.2);
+            addBubble(sem.x, sem.y - 26, 'Семёныч', 'Щиток в подсобке справа. Щёлкни автоматы и рубильник!', 3.2);
             window.OtdelAudio.sfx('tap');
           }
         };
@@ -699,44 +696,64 @@ window.OtdelGame = (() => {
   function drawArtDoor(d) {
     drawDoorFrame(d);
 
-    // For horizontal doors (like Duty Office), draw matching 2.5D vertical wood front panel when closed
-    if (d.dir === 'h' && d.anim < 0.85) {
-      const closedAmt = 1 - Math.min(1, d.anim / 0.85);
-      const faceH = 52 * closedAmt;
+    // For horizontal doors (Duty Office): render realistic 2.5D vertical wood panel with centered brass handle!
+    if (d.dir === 'h' && d.anim < 0.72) {
+      const closedAmt = 1 - Math.min(1, d.anim / 0.72);
+      const faceH = 54 * closedAmt;
       ctx.save();
-      ctx.globalAlpha = closedAmt * 0.94;
-      const g = ctx.createLinearGradient(0, d.y + 4, 0, d.y + 4 + faceH);
-      g.addColorStop(0, d.kind === 'wood' ? '#3a281c' : '#262d36');
-      g.addColorStop(1, d.kind === 'wood' ? '#241810' : '#181d23');
+      ctx.globalAlpha = Math.min(1, closedAmt * 1.15);
+      const g = ctx.createLinearGradient(0, d.y + 2, 0, d.y + 2 + faceH);
+      g.addColorStop(0, '#442f20');
+      g.addColorStop(0.55, '#332217');
+      g.addColorStop(1, '#1e140d');
       ctx.fillStyle = g;
-      ctx.fillRect(d.x + 2, d.y + 4, d.len - 4, faceH);
-      ctx.strokeStyle = '#0c0e12';
+      ctx.fillRect(d.x + 2, d.y + 2, d.len - 4, faceH);
+      ctx.strokeStyle = '#0d0a08';
       ctx.lineWidth = 2;
-      ctx.strokeRect(d.x + 2, d.y + 4, d.len - 4, faceH);
-      if (faceH > 20) {
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
-        ctx.strokeRect(d.x + 14, d.y + 10, d.len - 28, faceH - 14);
+      ctx.strokeRect(d.x + 2, d.y + 2, d.len - 4, faceH);
+      // Recessed Soviet wood panels + centered brass door handle!
+      if (faceH > 22) {
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(d.x + 12, d.y + 8, d.len - 24, faceH - 14);
+        // Brass lock plate & handle centered vertically on right side
+        const hy = d.y + 2 + faceH * 0.52;
+        ctx.fillStyle = '#1b1612';
+        ctx.fillRect(d.x + d.len - 22, hy - 6, 8, 13);
+        ctx.fillStyle = '#c89e52';
+        ctx.fillRect(d.x + d.len - 24, hy - 2, 12, 4);
       }
+      // Subtle top wooden edge strip (NO misplaced top-edge handle!)
+      ctx.fillStyle = '#5a402c';
+      ctx.fillRect(d.x + 2, d.y - 4, d.len - 4, 6);
       ctx.restore();
+      if (d.anim < 0.08) return;
     }
 
     ctx.save();
     ctx.translate(d.x, d.y);
     const baseAngle = d.dir === 'v' ? Math.PI / 2 : 0;
-    const openAngle = baseAngle + easeOutCubic(d.anim) * (Math.PI * 0.45) * d.swing;
+    const openAngle = baseAngle + easeOutCubic(d.anim) * (Math.PI * 0.42) * d.swing;
     ctx.rotate(openAngle);
 
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-    ctx.fillRect(1, 2, d.len - 2, 10);
+    // Soft contact shadow on floor
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.40)';
+    ctx.fillRect(1, 3, d.len - 2, 10);
 
-    const img = d.kind === 'wood' ? sprDoorWood : sprDoorMetal;
-    if (img.complete && img.naturalWidth) {
-      const dh = Math.max(22, d.len * (img.naturalHeight / img.naturalWidth) * 1.35);
-      ctx.drawImage(img, 0, -dh / 2, d.len, dh);
-    } else {
-      ctx.fillStyle = d.kind === 'wood' ? '#4a3424' : '#2c343d';
-      ctx.fillRect(0, -5, d.len, 10);
-    }
+    // Clean top-down door leaf thickness (matches wall thickness without protruding sprite handles)
+    const leafCol = d.kind === 'wood' ? '#523926' : '#353e49';
+    const edgeCol = d.kind === 'wood' ? '#705036' : '#536070';
+    ctx.fillStyle = leafCol;
+    ctx.fillRect(0, -5, d.len, 10);
+    ctx.strokeStyle = '#0d0f13';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(0, -5, d.len, 10);
+    ctx.fillStyle = edgeCol;
+    ctx.fillRect(2, -3.5, d.len - 4, 2.5);
+    // Small brass handle near latch end
+    ctx.fillStyle = '#c89e52';
+    ctx.fillRect(d.len - 16, -7, 8, 2.5);
+    ctx.fillRect(d.len - 16, 4.5, 8, 2.5);
     ctx.restore();
   }
 
@@ -909,19 +926,37 @@ window.OtdelGame = (() => {
     for (const d of doors) {
       if (d.kind === 'bars') {
         const slideX = easeOutCubic(d.anim) * 108;
+        const barTop = -62; // Matches exact 2.5D vertical height of the painted КПЗ cell bars!
+        const barH = 68;
         ctx.save();
         ctx.translate(d.x + slideX, d.y);
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
-        ctx.fillRect(0, 3, d.len, 12);
-        ctx.fillStyle = '#363e48';
-        ctx.fillRect(0, -5, d.len, 10);
-        ctx.strokeStyle = '#0c0e12';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(0, -5, d.len, 10);
-        ctx.fillStyle = '#6c7785';
-        for (let bx = 9; bx < d.len - 6; bx += 18) ctx.fillRect(bx, -5, 4.5, 10);
-        ctx.fillStyle = '#1b2028';
-        ctx.fillRect(6, -6.5, 14, 13);
+        // Floor contact shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.fillRect(0, 2, d.len, 10);
+        // Top & bottom iron rails
+        ctx.fillStyle = '#252c34';
+        ctx.fillRect(0, barTop, d.len, 8);
+        ctx.fillRect(0, -2, d.len, 8);
+        ctx.strokeStyle = '#0b0e12';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(0, barTop, d.len, 8);
+        ctx.strokeRect(0, -2, d.len, 8);
+        // Tall 2.5D vertical steel bars matching painted cell bars
+        for (let bx = 10; bx < d.len - 6; bx += 20) {
+          ctx.fillStyle = '#14181e';
+          ctx.fillRect(bx - 1, barTop + 6, 7, barH - 8);
+          ctx.fillStyle = '#4e5966';
+          ctx.fillRect(bx, barTop + 6, 4.5, barH - 8);
+          ctx.fillStyle = 'rgba(195, 212, 230, 0.35)';
+          ctx.fillRect(bx + 1, barTop + 6, 1.5, barH - 8);
+        }
+        // Horizontal mid-lock crossbar & steel lock housing
+        ctx.fillStyle = '#2b333c';
+        ctx.fillRect(0, barTop + 30, d.len, 6);
+        ctx.fillStyle = '#181d24';
+        ctx.fillRect(4, barTop + 25, 16, 16);
+        ctx.strokeStyle = '#5a6675';
+        ctx.strokeRect(4, barTop + 25, 16, 16);
         ctx.restore();
       } else {
         drawArtDoor(d);
@@ -1249,7 +1284,7 @@ window.OtdelGame = (() => {
     breaker.flickerTimer = 0;
     breakerOverlay.hidden = true;
 
-    player.x = 920; player.y = 710; player.vx = 0; player.vy = 0;
+    player.x = 615; player.y = 632; player.vx = 0; player.vy = 0;
     player.angle = 0; player.walkDist = 0; player.spdNorm = 0; player.lastStepIdx = -1;
     player.flashlight = false; player.wetSteps = 8; player.indoors = false;
     hudFlashBtn.classList.remove('on');
@@ -1260,6 +1295,7 @@ window.OtdelGame = (() => {
     footprints.length = 0;
     floatBubbles.length = 0;
     dlgBar.hidden = true;
+    document.body.classList.remove('dlg-open');
     hudTime.textContent = '21:15';
     hudTask.textContent = 'Зайти в опорный пункт';
     cam.x = player.x; cam.y = player.y;
@@ -1360,6 +1396,11 @@ window.OtdelGame = (() => {
     running = true;
     lastT = performance.now();
     rafId = requestAnimationFrame(loop);
+    setTimeout(() => {
+      if (!running) return;
+      window.OtdelAudio.sfx('car_door');
+      addBubble(player.x, player.y - 44, 'Макс', 'Ух, ливень… Пора на смену.', 3.0);
+    }, 320);
     if (onReady) onReady();
   }
 
@@ -1379,6 +1420,7 @@ window.OtdelGame = (() => {
       if (rafId) cancelAnimationFrame(rafId);
       joy.active = false; joy.dx = 0; joy.dy = 0;
       dlgBar.hidden = true;
+      document.body.classList.remove('dlg-open');
       document.body.classList.remove('in-game');
       window.OtdelAudio.setInGame(false);
       fade.classList.remove('active');

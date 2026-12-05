@@ -296,12 +296,12 @@ body.in-game .game-layer { display: block; }
 .booth-dialogue {
   position: fixed;
   left: 22%;
-  right: 22%;
+  right: 20%;
   bottom: 24.5%;
   z-index: 63;
-  background: linear-gradient(180deg, rgba(5, 8, 12, 0.12) 0%, rgba(5, 8, 12, 0.84) 36%, rgba(5, 8, 12, 0.90) 100%);
+  background: linear-gradient(90deg, rgba(5, 8, 12, 0.88) 0%, rgba(5, 8, 12, 0.82) 68%, rgba(5, 8, 12, 0.42) 86%, rgba(5, 8, 12, 0) 100%);
   border-left: 2px solid #d9a452;
-  padding: 8px 14px;
+  padding: 8px 34px 9px 14px;
   transition: left 0.55s cubic-bezier(0.16, 1, 0.3, 1), right 0.55s cubic-bezier(0.16, 1, 0.3, 1), bottom 0.55s ease;
   cursor: pointer;
 }
@@ -363,7 +363,7 @@ body.in-game .game-layer { display: block; }
   position: relative;
   flex: 1;
   min-height: 0;
-  background: url('../assets/booth/folder_bg.jpg?v=18') center / 100% 100% no-repeat;
+  background: #c8bc9e url('../assets/booth/folder_bg.jpg?v=20') center / 100% 100% no-repeat;
   box-shadow: -14px 8px 34px rgba(0, 0, 0, 0.88);
   display: flex;
   flex-direction: column;
@@ -636,3 +636,5 @@ body.in-game .game-layer { display: block; }
   cursor: pointer;
   flex-shrink: 0;
 }
+
+body.dlg-open .hud-controls { opacity: 0; pointer-events: none; transition: opacity 0.15s; }

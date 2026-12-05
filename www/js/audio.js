@@ -269,33 +269,46 @@ window.OtdelAudio = (() => {
       ns.connect(bp); bp.connect(ng); ng.connect(sfxMaster);
       ns.start(now); ns.stop(now + 0.10);
     } else if (type === 'breaker') {
-      const osc = ctx.createOscillator(), og = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(240, now);
-      osc.frequency.exponentialRampToValueAtTime(58, now + 0.055);
-      og.gain.setValueAtTime(0.18, now);
-      og.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-      osc.connect(og); og.connect(sfxMaster);
-      osc.start(now); osc.stop(now + 0.07);
+      // Realistic double-clack Soviet bakelite toggle / mechanical spring snap (filtered noise, no synth beep)
       if (clickNoiseBuf) {
-        const ns = ctx.createBufferSource(); ns.buffer = clickNoiseBuf;
-        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800;
-        const ng = ctx.createGain(); ng.gain.setValueAtTime(0.14, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
-        ns.connect(bp); bp.connect(ng); ng.connect(sfxMaster);
-        ns.start(now); ns.stop(now + 0.04);
+        [0, 0.026].forEach((delay, idx) => {
+          const ns = ctx.createBufferSource(); ns.buffer = clickNoiseBuf;
+          const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+          bp.frequency.value = idx === 0 ? 1150 : 2400;
+          bp.Q.value = idx === 0 ? 1.8 : 2.6;
+          const ng = ctx.createGain();
+          ng.gain.setValueAtTime(idx === 0 ? 0.24 : 0.18, now + delay);
+          ng.gain.exponentialRampToValueAtTime(0.001, now + delay + (idx === 0 ? 0.024 : 0.018));
+          ns.connect(bp); bp.connect(ng); ng.connect(sfxMaster);
+          ns.start(now + delay); ns.stop(now + delay + 0.03);
+        });
       }
+      const thud = ctx.createOscillator(), tg = ctx.createGain();
+      thud.type = 'sine';
+      thud.frequency.setValueAtTime(120, now);
+      thud.frequency.exponentialRampToValueAtTime(42, now + 0.04);
+      tg.gain.setValueAtTime(0.16, now);
+      tg.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      thud.connect(tg); tg.connect(sfxMaster);
+      thud.start(now); thud.stop(now + 0.05);
     } else if (type === 'lamp_on') {
-      const osc = ctx.createOscillator(), og = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(100, now);
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 260; bp.Q.value = 3;
-      og.gain.setValueAtTime(0.001, now);
-      og.gain.linearRampToValueAtTime(0.09, now + 0.08);
-      og.gain.linearRampToValueAtTime(0.02, now + 0.16);
-      og.gain.linearRampToValueAtTime(0.08, now + 0.24);
-      og.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
-      osc.connect(bp); bp.connect(og); og.connect(sfxMaster);
-      osc.start(now); osc.stop(now + 0.68);
+      // Subtle fluorescent starter tick + warm 50Hz mains hum
+      if (clickNoiseBuf) {
+        [0.04, 0.19].forEach((dly) => {
+          const ns = ctx.createBufferSource(); ns.buffer = clickNoiseBuf;
+          const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 3400; hp.Q.value = 3.0;
+          const ng = ctx.createGain(); ng.gain.setValueAtTime(0.06, now + dly); ng.gain.exponentialRampToValueAtTime(0.001, now + dly + 0.015);
+          ns.connect(hp); hp.connect(ng); ng.connect(sfxMaster);
+          ns.start(now + dly); ns.stop(now + dly + 0.02);
+        });
+      }
+      const hum = ctx.createOscillator(), hg = ctx.createGain();
+      hum.type = 'sine'; hum.frequency.setValueAtTime(100, now);
+      hg.gain.setValueAtTime(0.001, now);
+      hg.gain.linearRampToValueAtTime(0.045, now + 0.12);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+      hum.connect(hg); hg.connect(sfxMaster);
+      hum.start(now); hum.stop(now + 0.68);
     } else if (type === 'flashlight') {
       const osc = ctx.createOscillator(), og = ctx.createGain();
       osc.type = 'square';
@@ -305,6 +318,28 @@ window.OtdelAudio = (() => {
       og.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
       osc.connect(og); og.connect(sfxMaster);
       osc.start(now); osc.stop(now + 0.025);
+    } else if (type === 'car_door') {
+      // Heavy Soviet UAZ steel door slam (low chassis thump + metal latch clack)
+      const thump = ctx.createOscillator(), tg = ctx.createGain();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(112, now);
+      thump.frequency.exponentialRampToValueAtTime(34, now + 0.14);
+      tg.gain.setValueAtTime(0.36, now);
+      tg.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      thump.connect(tg); tg.connect(sfxMaster);
+      thump.start(now); thump.stop(now + 0.18);
+      if (clickNoiseBuf) {
+        const ns = ctx.createBufferSource(); ns.buffer = clickNoiseBuf;
+        const lp = ctx.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = 780; lp.Q.value = 1.1;
+        const ng = ctx.createGain(); ng.gain.setValueAtTime(0.24, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+        ns.connect(lp); lp.connect(ng); ng.connect(sfxMaster);
+        ns.start(now); ns.stop(now + 0.095);
+        const latch = ctx.createBufferSource(); latch.buffer = clickNoiseBuf;
+        const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 2100; hp.Q.value = 2.4;
+        const lg = ctx.createGain(); lg.gain.setValueAtTime(0.14, now + 0.018); lg.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        latch.connect(hp); hp.connect(lg); lg.connect(sfxMaster);
+        latch.start(now + 0.018); latch.stop(now + 0.05);
+      }
     } else if (type === 'door') {
       const osc = ctx.createOscillator(), og = ctx.createGain();
       osc.type = 'sawtooth';
